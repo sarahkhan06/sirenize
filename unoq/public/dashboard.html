@@ -70,6 +70,7 @@
   #previewBox { display: none; border-top: 1px solid var(--rule); margin-top: 14px; padding-top: 12px; }
   #voiceMsg { min-height: 1.4em; margin-top: 8px; }
   textarea { width: 100%; padding: 8px 10px; border: 1px solid #C9C9C4; border-radius: 6px; resize: vertical; }
+  .qr { background: #fff; border: 1px solid var(--rule); padding: 8px; width: 156px; height: 156px; }
   .stat { display: inline-block; margin-right: 28px; }
   .stat b { display: block; font-size: 22px; font-weight: 600; }
   .stat span { color: var(--sub); font-size: 13px; }
@@ -145,6 +146,13 @@
     </section>
   </div>
 
+  <h2>Connect a screen</h2>
+  <p class="note">Scan with an iPhone or iPad camera, open it in Safari, then tap <b>Talk here</b> on the screen that should speak. Every screen shows the same thing.</p>
+  <div class="row" style="align-items:flex-start;gap:32px">
+    <div><div id="qrGo" class="qr"></div><div class="note" style="margin-top:6px;max-width:220px">On the same hotspot or Wi-Fi as the board<br><span id="goLink" style="word-break:break-all"></span></div></div>
+    <div><div id="qrTunnel" class="qr"></div><div class="note" style="margin-top:6px;max-width:220px">From anywhere (changes if the board restarts)<br><span id="tunnelLink" style="word-break:break-all"></span></div></div>
+  </div>
+
   <h2>Data</h2>
   <p class="note">Collected on the board. Download it any time.</p>
   <div id="stats"></div>
@@ -163,11 +171,12 @@
   </div>
 </main>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmtTime = (ms) => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-const HOW = { grid: "grid", suggested: "suggested", tap: "tapped", answer: "answer", caregiver: "message" };
+const HOW = { grid: "grid", suggested: "suggested", tap: "tapped", answer: "answer", caregiver: "message", heard: "someone said" };
 let userName = "her", alertOn = null, rows = 0;
 
 // ------------------------------------------------------------------ status line
@@ -191,7 +200,8 @@ function addRow(e, prepend = true) {
   rows++;
   const tr = document.createElement("tr");
   if (e.urgent) tr.className = "urgent";
-  tr.innerHTML = `<td class="muted">${fmtTime(e.ts)}</td><td>${esc(e.text)}</td><td class="muted">${esc(HOW[e.source] || e.source)}</td>`;
+  const heard = e.source === "heard";
+  tr.innerHTML = `<td class="muted">${fmtTime(e.ts)}</td><td${heard ? ' class="muted" style="font-style:italic"' : ""}>${heard ? "“" + esc(e.text) + "”" : esc(e.text)}</td><td class="muted">${esc(HOW[e.source] || e.source)}</td>`;
   prepend ? $("convo").prepend(tr) : $("convo").appendChild(tr);
 }
 
@@ -397,10 +407,10 @@ function connect() {
       userName = m.name && !/first name/i.test(m.name) ? m.name : "her";
       $("who").textContent = userName === "her" ? "Caregiver" : `Caregiver · ${userName}`;
       rows = 0; $("convo").innerHTML = `<tr><td colspan="3" class="muted">Nothing said yet.</td></tr>`;
-      (m.conversation || []).filter((c) => c.source !== "question" && c.source !== "heard").forEach((c) => addRow(c));
+      (m.conversation || []).filter((c) => c.source !== "question").forEach((c) => addRow(c));
       setHealth(m.health); setSummary(m.summary);
       if (m.alert) showAlert(m.alert); else clearAlert();
-    } else if (m.type === "CONVO" && m.entry.source !== "question" && m.entry.source !== "heard") addRow(m.entry);
+    } else if (m.type === "CONVO" && m.entry.source !== "question") addRow(m.entry);
     else if (m.type === "HEALTH") setHealth(m);
     else if (m.type === "SUMMARY") setSummary(m.summary);
     else if (m.type === "ALERT") { showAlert(m.alert); const r = $("convo").querySelector("tr"); if (r) r.className = "urgent"; }
@@ -408,6 +418,24 @@ function connect() {
     else if (m.type === "VOICE_PROGRESS") onVoiceProgress(m);
   };
 }
+// ------------------------------------------------------------------ connect a screen
+const qrShown = {};
+async function loadLinks() {
+  try {
+    const l = await (await fetch("/links")).json();
+    const show = (box, label, url) => {
+      $(label).textContent = url || "starting…";
+      if (!url || qrShown[box] === url) return;
+      qrShown[box] = url; $(box).innerHTML = "";
+      if (window.QRCode) new QRCode($(box), { text: url, width: 140, height: 140, correctLevel: QRCode.CorrectLevel.M });
+      else $(box).textContent = "QR needs internet on this computer";
+    };
+    show("qrGo", "goLink", l.go);
+    show("qrTunnel", "tunnelLink", l.tunnel);
+  } catch (e) {}
+}
+loadLinks(); setInterval(loadLinks, 20000);
+
 connect();
 loadVoice();
 </script>

@@ -149,6 +149,9 @@ first_move_ts = None
 pending_sugg = None
 pending_question = None
 spoken_seq = 0
+TALK_PORT = 8080
+heard_until = 0.0       # camera results don't replace "heard" replies until this time
+HEARD_HOLD_S = 30
 ACTIVE_STALE_S = 60     # auto-claim allowed if the active device was silent this long
 RELEASE_AFTER_S = 10    # release active after this long disconnected
 
@@ -184,6 +187,33 @@ ENV = load_env()
 GEMINI_KEY = ENV.get("GEMINI_API_KEY") or os.environ.get("GEMINI_API_KEY", "")
 GEMINI_MODEL = ENV.get("GEMINI_MODEL") or "gemini-3.5-flash-lite"
 GEMINI_THINKING = ENV.get("GEMINI_THINKING") or "minimal"
+# If a model runs out of free daily quota, fall back to the next one that still has some.
+GEMINI_MODELS = list(dict.fromkeys([GEMINI_MODEL] + [m.strip() for m in (ENV.get("GEMINI_FALLBACK_MODELS") or
+                     "gemini-3.1-flash-lite,gemini-3.5-flash-lite,gemini-3-flash-preview").split(",") if m.strip()]))
+gemini_exhausted = {}   # model -> time.time() when its quota should be back
+GEMINI_PAUSE_FILE = os.path.join(HERE, "GEMINI_PAUSED")   # touch this file to stop all Gemini calls
+
+
+def gemini_paused():
+    return os.path.exists(GEMINI_PAUSE_FILE)
+
+
+def gemini_model():
+    now = time.time()
+    for m in GEMINI_MODELS:
+        if gemini_exhausted.get(m, 0) <= now:
+            return m
+    return min(GEMINI_MODELS, key=lambda m: gemini_exhausted.get(m, 0))
+
+
+def note_quota(model, status, message):
+    """Remember a model that hit its daily quota (HTTP 429 'per day'), so we skip it until it resets."""
+    if status != 429 or "quota" not in message.lower():
+        return
+    m = re.search(r"retry in (?:(\d+)h)?(?:(\d+)m)?", message)
+    secs = (int(m.group(1) or 0) * 3600 + int(m.group(2) or 0) * 60) if m and (m.group(1) or m.group(2)) else 3600
+    gemini_exhausted[model] = time.time() + secs
+    log(f"Gemini {model} out of quota for {secs // 60} min; next: {gemini_model()}")
 
 
 # ---------------------------------------------------------------- serial / websocket
@@ -579,11 +609,11 @@ def offer_suggestions(phrases, source, scene=""):
     global pending_sugg
     seen = {p.lower() for p in phrases}
     incoming = (list(phrases) + [p for p in offline_phrases() if p.lower() not in seen])[:4]
-    cur = state["suggestions"]["phrases"]
+    cur = state["suggestions"]["phrases"] if source != "heard" else []
     keep = [p if any(q.lower() == p.lower() for q in incoming) else None for p in cur]
     fresh = [q for q in incoming if not any(p and p.lower() == q.lower() for p in keep)]
     merged = [(p or (fresh.pop(0) if fresh else "")) for p in keep] + fresh
-    merged = merged[:4]
+    merged = (merged + [""] * 4)[:4] if source == "heard" else merged[:4]
     if merged == cur and source == state["suggestions"]["source"]:
         pending_sugg = None
         if scene and scene != state["suggestions"].get("scene"):
@@ -668,7 +698,13 @@ def names():
     return prof.get("name") or "them", prof.get("caregiver_name") or ""
 
 
+ALERTS_ON = (ENV.get("SIRENIZE_ALERTS") or "on").lower() not in ("off", "0", "false", "no")
+
+
 def urgent_list():
+    """Phrases that raise the dashboard's urgent banner. Empty when SIRENIZE_ALERTS=off in .env."""
+    if not ALERTS_ON:
+        return []
     lst = load_profile().get("urgent_phrases")
     return [u for u in lst if isinstance(u, str)] if isinstance(lst, list) and lst else DEFAULT_URGENT
 
@@ -775,7 +811,7 @@ async def gemini_json(parts, schema):
         return await _gemini_json_once(parts, schema, GEMINI_TIMEOUT_S)
     except RuntimeError as e:
         left = GEMINI_TIMEOUT_S - (time.time() - t0)
-        if not str(e).startswith(("Gemini HTTP 503", "Gemini HTTP 429")) or left < 1.5:
+        if not str(e).startswith(("Gemini HTTP 503", "Gemini HTTP 429")) or left < 1.0:
             raise
         log(f"Gemini busy ({str(e)[:40]}), retrying once with {left:.1f} s left")
         data, _ = await _gemini_json_once(parts, schema, left)
@@ -785,12 +821,15 @@ async def gemini_json(parts, schema):
 async def _gemini_json_once(parts, schema, timeout_s):
     if not GEMINI_KEY:
         raise RuntimeError("no GEMINI_API_KEY in .env")
+    if gemini_paused():
+        raise RuntimeError("Gemini paused")
     t0 = time.time()
+    model = gemini_model()
     payload = {"contents": [{"parts": parts}], "generationConfig": {
         "responseMimeType": "application/json", "responseSchema": schema,
         "thinkingConfig": {"thinkingLevel": GEMINI_THINKING}}}
     try:
-        async with http.post(GEMINI_URL.format(model=GEMINI_MODEL), json=payload,
+        async with http.post(GEMINI_URL.format(model=model), json=payload,
                              headers={"x-goog-api-key": GEMINI_KEY},
                              timeout=aiohttp.ClientTimeout(total=timeout_s)) as r:
             text = await r.text()
@@ -799,6 +838,7 @@ async def _gemini_json_once(parts, schema, timeout_s):
                     msg = json.loads(text)["error"]["message"]
                 except Exception:
                     msg = text[:200]
+                note_quota(model, r.status, msg)
                 raise RuntimeError(f"Gemini HTTP {r.status}: {msg}".replace(GEMINI_KEY, "<KEY>"))
         data = json.loads(json.loads(text)["candidates"][0]["content"]["parts"][0]["text"])
     except asyncio.TimeoutError:
@@ -963,7 +1003,7 @@ def lan_ip():
 
 async def links(request):
     import socket
-    port = request.url.port or 8080
+    port = TALK_PORT
     host = socket.gethostname()
     return web.json_response({"go": f"http://{host}.local:{port}/go",
                               "go_ip": f"http://{lan_ip()}:{port}/go" if lan_ip() else "",
@@ -1079,6 +1119,8 @@ async def predict(request):
     dev = request.headers.get("X-Device", "")
     if dev and active["id"] and dev != active["id"]:
         return web.json_response({"ok": False, "reason": "not the active device", "ms": 0})
+    if gemini_paused():
+        return web.json_response({"ok": False, "reason": "Gemini paused", "ms": 0})
 
     def fail(reason, status=None):
         ms = int((time.time() - t0) * 1000)
@@ -1117,8 +1159,9 @@ async def predict(request):
         },
     }
     try:
+        model = gemini_model()
         async with http.post(
-            GEMINI_URL.format(model=GEMINI_MODEL),
+            GEMINI_URL.format(model=model),
             json=payload,
             headers={"x-goog-api-key": GEMINI_KEY},
             timeout=aiohttp.ClientTimeout(total=GEMINI_TIMEOUT_S),
@@ -1129,6 +1172,7 @@ async def predict(request):
                     msg = json.loads(text)["error"]["message"]
                 except Exception:
                     msg = text[:200]
+                note_quota(model, r.status, msg)
                 return fail(f"Gemini HTTP {r.status}: {msg}".replace(GEMINI_KEY, "<KEY>"), r.status)
             data = json.loads(text)
         out = json.loads(data["candidates"][0]["content"]["parts"][0]["text"])
@@ -1151,7 +1195,7 @@ async def predict(request):
     camera_state.update({"scene": scene, "phrases": phrases, "ms": ms, "ok": True, "reason": "",
                          "confidence": conf, "ts": int(time.time() * 1000)})
     await to_dashboards({"type": "CAMERA", "camera": camera_state})
-    if phrases and conf >= 0.4:
+    if phrases and conf >= 0.4 and time.time() >= heard_until:
         offer_suggestions(phrases, "camera", scene)
     elif not state["suggestions"]["phrases"]:
         go_offline()
@@ -1591,6 +1635,88 @@ async def voice_delete(_request):
     return web.json_response({"ok": True, "api_response": confirmation, "voice": voice_public()})
 
 
+# ----- hearing on the talking screen
+HEAR_EXTRA = "Can you say that again?"
+HEAR_PROMPT = (
+    "You help a person with ALS reply to someone who is talking to them right now. They cannot speak or use "
+    "their hands; they pick a reply with head movements, and it is spoken in their own voice.\n"
+    "What the other person just said (speech transcript, may be messy or partial): \"{heard}\"\n"
+    "About the user: {profile}\n"
+    "What the camera sees (may be empty): \"{scene}\"\n"
+    "What the user said recently: {recent}\n"
+    "Write exactly 3 different replies the user would most likely want to say back.\n"
+    "Rules: first person, natural spoken English, 2-7 words each, warm and dignified. Make each reply specific to "
+    "what was said (for 'Do you want to go outside?' write e.g. 'Yes, let's go outside', 'Not today, I'm tired', "
+    "'Maybe after lunch' - never just 'Yes' or 'No' on their own). Cover different intents: agree, decline or "
+    "postpone, and a useful follow-up. Never give medical advice or invent facts about people. If the transcript "
+    "is unclear, give replies that still make sense.\n"
+    "Return JSON: {{\"options\": [3 strings]}}."
+)
+HEAR_SCHEMA = {"type": "OBJECT", "properties": {"options": {"type": "ARRAY", "items": {"type": "STRING"}}},
+               "required": ["options"]}
+
+
+async def hear(request):
+    """Audio from the ACTIVE talking screen's mic: someone spoke to the user.
+    Transcribe it, ask Gemini for replies, and put them in the shared Suggested row."""
+    global heard_until
+    dev = request.headers.get("X-Device", "")
+    if not active["id"] or dev != active["id"]:
+        return web.json_response({"ok": False, "reason": "not the active device"})
+    t0 = time.time()
+    reader = await request.multipart()
+    audio, mime = None, "audio/mp4"
+    while True:
+        part = await reader.next()
+        if part is None:
+            break
+        if part.name == "file":
+            mime = part.headers.get("Content-Type", mime)
+            audio = await part.read()
+    if not audio or not ELEVEN_KEY:
+        return web.json_response({"ok": False, "reason": "no audio" if not audio else "speech-to-text not set up"})
+    ext = "mp4" if "mp4" in mime else "webm"
+    form = aiohttp.FormData()
+    form.add_field("model_id", STT_MODEL)
+    form.add_field("file", audio, filename=f"speech.{ext}", content_type=mime)
+    try:
+        async with http.post(f"{ELEVEN}/v1/speech-to-text", data=form, headers=eleven_headers(),
+                             timeout=aiohttp.ClientTimeout(total=6)) as r:
+            text = await r.text()
+            if r.status != 200:
+                err = eleven_error(r.status, text)
+                eleven_health.update(ok=False, err=err)
+                log(f"HEAR: speech-to-text failed: {err}")
+                return web.json_response({"ok": False, "reason": "Didn't catch that"})
+            transcript = " ".join(json.loads(text).get("text", "").split())
+    except (asyncio.TimeoutError, aiohttp.ClientError) as e:
+        log(f"HEAR: speech-to-text {e.__class__.__name__}")
+        return web.json_response({"ok": False, "reason": "Didn't catch that"})
+    stt_ms = int((time.time() - t0) * 1000)
+    words = re.sub(r"\([^)]*\)|\[[^\]]*\]", "", transcript)
+    if len(re.findall(r"[A-Za-z]{2,}", words)) < 2:            # noise, a cough, "(music)"...
+        return web.json_response({"ok": False, "reason": "Didn't catch that", "stt_ms": stt_ms})
+    transcript = transcript[:200]
+    await add_convo(transcript, "heard")
+    prompt = HEAR_PROMPT.format(heard=transcript.replace('"', "'"), profile=json.dumps(load_profile(), ensure_ascii=False),
+                                scene=camera_state.get("scene", ""), recent=json.dumps(recent_said))
+    try:
+        data, gem_ms = await gemini_json([{"text": prompt}], HEAR_SCHEMA)
+        options = clean_options(data.get("options"), "open")
+        health["gemini"] = {"ok": True, "err": ""}
+    except RuntimeError as e:
+        health["gemini"] = {"ok": False, "err": str(e)}
+        options, gem_ms = list(BASIC_ANSWERS), None
+        log(f"HEAR: Gemini fallback ({e})")
+    options = [o for o in options if _norm(o) != _norm(HEAR_EXTRA)][:3] + [HEAR_EXTRA]   # no duplicate
+    heard_until = time.time() + HEARD_HOLD_S
+    offer_suggestions(options, "heard", transcript)
+    total = int((time.time() - t0) * 1000)
+    log(f"HEAR {total} ms (stt {stt_ms} ms, gemini {gem_ms} ms): {transcript!r} -> {options}")
+    return web.json_response({"ok": True, "transcript": transcript, "options": options,
+                              "stt_ms": stt_ms, "gemini_ms": gem_ms, "ms": total})
+
+
 # ----- listen mode
 async def listen_toggle(request):
     d = await request.json()
@@ -1738,11 +1864,12 @@ def main():
     ap.add_argument("--source", choices=["serial", "bridge"], default="serial",
                     help="serial: Mega over USB (default). bridge: UNO Q sensor app posts to /event and /heartbeat")
     args = ap.parse_args()
-    global SOURCE
+    global SOURCE, TALK_PORT
     SOURCE = args.source
+    TALK_PORT = args.http_port
 
     # Talking screen: everything the user's device needs, nothing else.
-    app = web.Application(client_max_size=4 * 1024 * 1024)
+    app = web.Application(client_max_size=12 * 1024 * 1024)
     app.on_startup.append(on_startup)
     app.on_cleanup.append(on_cleanup)
     app.router.add_get("/", index)
@@ -1750,6 +1877,7 @@ def main():
     app.router.add_get("/go", go)
     app.router.add_get("/tts", tts)
     app.router.add_post("/predict", predict)
+    app.router.add_post("/hear", hear)
     app.router.add_post("/log", log_trial)
     app.router.add_get("/manifest.webmanifest", static_file("manifest.webmanifest", "application/manifest+json"))
     app.router.add_get("/icon-180.png", static_file("icon-180.png", "image/png"))
@@ -1770,6 +1898,7 @@ def main():
     dash.router.add_get("/export/conversation.csv", local_only(csv_download(CONVO_CSV, "sirenize-conversation.csv")))
     dash.router.add_get("/export/selections.csv", local_only(csv_download(TRIALS, "sirenize-selections.csv")))
     dash.router.add_post("/alert/clear", local_only(alert_clear))
+    dash.router.add_get("/links", local_only(links))
     dash.router.add_get("/voice", local_only(voice_info))
     dash.router.add_get("/voice/library", local_only(voice_library))
     dash.router.add_post("/voice/upload", local_only(voice_upload))
