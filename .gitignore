@@ -1,0 +1,19 @@
+# downloaded binaries
+bin/
+# logs and scratch output from test runs
+*.log
+tilt_log.txt
+diag.txt
+calib_check.txt
+cmd.queue
+# misc
+__pycache__/
+.DS_Store
+
+# secrets
+.env
+
+# personal data (profile is sent to Gemini; never commit it)
+profile.json
+phrases.json
+trials.csv
