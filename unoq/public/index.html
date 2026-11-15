@@ -1,0 +1,721 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sirenize">
+<meta name="theme-color" content="#121417">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<title>Sirenize</title>
+<style>
+  /* ------------------------------------------------------------ tokens */
+  :root {
+    --bg: #121417; --surface: #1B1F24; --tile: #252A31; --tile-sugg: #212833;
+    --text: #F2F4F7; --muted: #A3ABB6; --faint: #6B7480; --line: #2E343C;
+    --accent: #FFD54A; --accent-text: #121417; --pulse: #FFFFFF;
+    --help-bg: #6B1D1D; --help-edge: #C2410C;
+    --cat-care: #3BA59B; --cat-comfort: #C9962B; --cat-social: #5B8BD6;
+    --cat-neutral: #7A828C; --cat-help: #E0574F;
+    --ok: #3FB27F; --warn: #D9A13B; --bad: #D95C5C;
+    --fs-tile: 22px; --fs-spoken: 44px;
+    --tile-min: 88px; --gap: 12px; --radius: 16px;
+    color-scheme: dark;
+  }
+  :root[data-theme="light"] {
+    --bg: #F4F5F7; --surface: #FFFFFF; --tile: #FFFFFF; --tile-sugg: #EEF2F7;
+    --text: #111418; --muted: #4A525C; --faint: #7A828C; --line: #D5D9DF;
+    --accent: #FFD54A; --accent-text: #111418; --pulse: #111418;
+    --help-bg: #8E1F1F; --help-edge: #8E1F1F;
+    --cat-care: #1F7A71; --cat-comfort: #9A6B0F; --cat-social: #2F5FA8;
+    --cat-neutral: #6B7280; --cat-help: #B42318;
+    --ok: #1E7F52; --warn: #A26A00; --bad: #B42318;
+    color-scheme: light;
+  }
+  :root[data-size="large"]  { --fs-tile: 26px; --fs-spoken: 50px; }
+  :root[data-size="xlarge"] { --fs-tile: 30px; --fs-spoken: 56px; }
+  @media (max-height: 700px) { :root { --tile-min: 76px; } }
+
+  /* ------------------------------------------------------------ base */
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, "SF Pro Text", "SF Pro", system-ui, sans-serif;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation;
+    display: flex; flex-direction: column; gap: 8px; height: 100dvh;
+    padding: max(12px, env(safe-area-inset-top)) 12px max(6px, env(safe-area-inset-bottom));
+  }
+  .label { font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+
+  /* ------------------------------------------------------------ spoken bar */
+  #spokenBar { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 8px 14px 10px; flex: none; }
+  /* Height reserves 2 lines at the 40px minimum; JS shrinks long phrases (never below 40px). */
+  #spoken { font-size: var(--fs-spoken); font-weight: 700; line-height: 1.08; letter-spacing: -.01em;
+    height: calc(40px * 1.08 * 2); display: flex; align-items: center;
+    overflow: hidden; transition: color .6s ease; }
+  #spoken.stale { color: var(--muted); }
+  #spoken.empty { color: var(--faint); font-weight: 500; font-size: 22px; }
+
+  /* ------------------------------------------------------------ suggested */
+  #suggSection { flex: none; }
+  #suggSection.hidden { display: none; }
+  .sectionHead { display: flex; align-items: center; gap: 6px; margin: 0 2px 6px; }
+  .sectionHead svg { width: 15px; height: 15px; stroke: var(--faint); }
+  #offlineIcon { display: none; }
+  #suggSection.offline #offlineIcon { display: inline-block; }
+  #sugg { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: var(--tile-min); gap: var(--gap); }
+  #sugg .tile { background: var(--tile-sugg); }
+  #seeing { margin: 6px 2px 0; font-size: 13px; color: var(--muted); height: 1.3em;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* ------------------------------------------------------------ fixed grid */
+  #grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, 1fr);
+    grid-auto-rows: minmax(var(--tile-min), 1fr); gap: var(--gap); align-content: stretch; }
+
+  /* ------------------------------------------------------------ tiles */
+  .tile {
+    position: relative; display: flex; align-items: center; justify-content: center; text-align: center;
+    padding: 8px 10px 8px 16px; border-radius: var(--radius); background: var(--tile); color: var(--text);
+    font-size: var(--fs-tile); font-weight: 600; line-height: 1.15;
+    border: 1px solid var(--line); outline: 6px solid transparent; outline-offset: -3px;
+    overflow-wrap: break-word; hyphens: auto; overflow: hidden;
+    transition: transform 120ms ease, background-color 120ms ease, outline-color 120ms ease, color 120ms ease;
+  }
+  #grid .tile { font-size: min(var(--fs-tile), 6.4vw); }
+  .tile::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--edge, transparent); }
+  .tile[data-cat="care"]    { --edge: var(--cat-care); }
+  .tile[data-cat="comfort"] { --edge: var(--cat-comfort); }
+  .tile[data-cat="social"]  { --edge: var(--cat-social); }
+  .tile[data-cat="neutral"] { --edge: var(--cat-neutral); }
+  .tile[data-cat="help"]    { --edge: var(--cat-help); background: var(--help-bg); color: #FFFFFF; border-color: var(--help-edge); }
+  .tile:empty { opacity: .35; }
+  .tile.hi, #sugg .tile.hi, #suggSection.asking #sugg .tile.hi {
+    background: var(--accent); color: var(--accent-text); outline-color: var(--accent);
+    transform: scale(1.04); z-index: 1; box-shadow: 0 0 0 2px var(--bg), 0 8px 24px rgba(0,0,0,.35); }
+  .tile.pulse { animation: pulse 300ms ease-out; }
+  /* Answer options for a caregiver's question */
+  :root { --answer-bg: #1E3A36; --answer-edge: #3BA59B; --ask: #7DD3C7; }
+  :root[data-theme="light"] { --answer-bg: #E3F2EF; --answer-edge: #1F7A71; --ask: #1F6E66; }
+  #suggSection.asking #sugg .tile { background: var(--answer-bg); --edge: var(--answer-edge); }
+  #suggSection.asking .label { color: var(--ask); }
+  #spokenBar.asking { border-color: var(--answer-edge); }
+  #spokenBar.asking .label { color: var(--ask); }
+  #spokenBar.message .label { color: var(--ask); }
+  #grid.dense { grid-auto-rows: minmax(64px, 1fr); }
+  @keyframes pulse {
+    0%   { background: var(--pulse); color: var(--bg); outline-color: var(--pulse); }
+    100% { background: var(--accent); color: var(--accent-text); }
+  }
+
+  /* ------------------------------------------------------------ status strip */
+  #status { flex: none; display: flex; align-items: center; gap: 14px; padding: 6px 4px 0;
+    font-size: 12px; color: var(--muted); min-height: 30px; }
+  .stat { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--faint); flex: none; }
+  .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--bad); }
+  .dot.sending { background: var(--bad); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 35%, transparent); }
+  #status .spacer { flex: 1; }
+  #cam { width: 36px; height: 27px; object-fit: cover; border-radius: 5px; background: #000; opacity: .75; flex: none; }
+
+  /* ------------------------------------------------------------ settings sheet */
+  #settings { position: fixed; inset: 0; z-index: 20; display: none; align-items: flex-end;
+    background: rgba(0,0,0,.55); }
+  #settings.open { display: flex; }
+  .sheet { width: 100%; max-height: 90dvh; overflow: auto; background: var(--surface); color: var(--text);
+    border-radius: 20px 20px 0 0; padding: 18px 16px max(18px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line); }
+  .sheet h2 { margin: 0 0 12px; font-size: 20px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0;
+    border-bottom: 1px solid var(--line); font-size: 16px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .seg button { border: 0; background: transparent; color: var(--text); font: 600 14px/1 inherit;
+    font-family: inherit; padding: 10px 12px; }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+  .sheetBtn { margin-top: 14px; width: 100%; padding: 14px; border-radius: 12px; border: 1px solid var(--line);
+    background: var(--tile); color: var(--text); font: 600 16px inherit; font-family: inherit; }
+  #debug { margin-top: 12px; font: 12px ui-monospace, Menlo, monospace; color: var(--muted); }
+
+  /* ------------------------------------------------------------ start screen */
+  #start { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 18px; background: var(--bg); padding: 32px; text-align: center; }
+  #start h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: .02em; }
+  #start p { margin: 0; color: var(--muted); font-size: 17px; max-width: 26em; line-height: 1.4; }
+  #startBtn { margin-top: 8px; font: 700 26px inherit; font-family: inherit; padding: 22px 56px; border-radius: 18px;
+    border: 0; background: var(--accent); color: var(--accent-text); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before { transition: none !important; animation: none !important; }
+    .tile.hi { transform: none; }
+  }
+  /* ------------------------------------------------------------ multi-device */
+  #deviceBar { display: none; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px;
+    background: var(--surface); border: 1px solid var(--line); font-size: 15px; color: var(--muted); flex: none; }
+  #deviceBar.show { display: flex; }
+  #deviceBar b { color: var(--text); }
+  #deviceBar .spacer { flex: 1; }
+  #talkHere, #voiceBtn { border: 0; border-radius: 10px; padding: 10px 16px; font: 700 15px inherit; font-family: inherit;
+    background: var(--accent); color: var(--accent-text); }
+  body.mirror #grid, body.mirror #sugg { opacity: .92; }
+
+  /* ------------------------------------------------------------ iPad / large screens */
+  @media (min-width: 700px) {
+    :root { --fs-tile: 30px; --fs-spoken: 60px; --tile-min: 110px; --gap: 14px; --radius: 18px; }
+    :root[data-size="large"]  { --fs-tile: 34px; --fs-spoken: 66px; }
+    :root[data-size="xlarge"] { --fs-tile: 40px; --fs-spoken: 72px; }
+    body { padding: max(18px, env(safe-area-inset-top)) 22px max(10px, env(safe-area-inset-bottom)); gap: 12px; }
+    #grid { grid-template-columns: repeat(4, 1fr); grid-auto-rows: minmax(var(--tile-min), 200px); align-content: start; }
+    #grid .tile { font-size: var(--fs-tile); }
+    #sugg { grid-template-columns: repeat(4, 1fr); }
+    #spoken { height: calc(56px * 1.08 * 2); }
+    .label { font-size: 15px; }
+    #status { font-size: 14px; }
+    #cam { width: 56px; height: 42px; }
+  }
+  @media (min-width: 700px) and (max-height: 820px) { :root { --tile-min: 92px; } }
+</style>
+</head>
+<body>
+<div id="start">
+  <h1>Sirenize</h1>
+  <p>Tilt left or right to move. Nod to speak.</p>
+  <button id="startBtn">Talk here</button>
+  <p style="font-size:14px">Turns on the voice and the camera on this device.</p>
+</div>
+
+<div id="deviceBar"><span id="deviceText"></span><span class="spacer"></span>
+  <button id="voiceBtn" hidden>Turn on voice</button><button id="talkHere">Talk here</button></div>
+
+<section id="spokenBar" aria-live="polite">
+  <div class="label" id="spokenLabel">Spoken</div>
+  <div id="spoken" class="empty">Nothing yet</div>
+</section>
+
+<section id="suggSection">
+  <div class="sectionHead">
+    <span class="label" id="suggLabel">Suggested</span>
+    <svg id="offlineIcon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" aria-label="offline">
+      <path d="M2 2l20 20M5.8 5.8A7 7 0 0 0 6 19h11m3.5-2.2A4.5 4.5 0 0 0 17 10h-1.3A7 7 0 0 0 9.2 5.3"/>
+    </svg>
+  </div>
+  <div id="sugg"></div>
+  <div id="seeing"></div>
+</section>
+
+<main id="grid"></main>
+
+<footer id="status" aria-label="Status (triple-tap for settings)">
+  <span class="stat"><span class="dot" id="connDot"></span><span id="connText">Connecting</span></span>
+  <span class="stat"><span class="dot" id="camDot"></span><span id="camText">Camera</span></span>
+  <span class="stat"><span class="dot" id="voiceDot"></span><span id="voiceText">Voice</span></span>
+  <span class="spacer"></span>
+  <video id="cam" autoplay playsinline muted></video>
+</footer>
+
+<div id="settings">
+  <div class="sheet">
+    <h2>Settings</h2>
+    <div class="row">Text size <span class="seg" data-key="size">
+      <button data-v="normal">Normal</button><button data-v="large">Large</button><button data-v="xlarge">Extra large</button></span></div>
+    <div class="row">Theme <span class="seg" data-key="theme">
+      <button data-v="dark">Dark</button><button data-v="light">Light</button></span></div>
+    <div class="row">Voice <span class="seg" data-key="voice">
+      <button data-v="on">On</button><button data-v="off">Off</button></span></div>
+    <div class="row">Camera suggestions <span class="seg" data-key="camera">
+      <button data-v="on">On</button><button data-v="off">Off</button></span></div>
+    <div class="row">Suggested row (all devices) <span class="seg" data-key="row">
+      <button data-v="show">Show</button><button data-v="hide">Hide</button></span></div>
+    <button class="sheetBtn" id="homeBtn">Reset highlight to start</button>
+    <button class="sheetBtn" id="closeSettings">Close</button>
+    <div id="debug"></div>
+  </div>
+</div>
+
+<script>
+// ==================================================================== Sirenize talking screen
+// The server owns the state (highlight, Suggested row, question, last spoken phrase, active
+// device). Every screen just renders it. Only the ACTIVE device speaks and runs the camera.
+
+// ------------------------------------------------------------------ config
+const MIN_SEND_MS = 4000, MAX_SEND_MS = 20000, DIFF_THRESHOLD = 12;
+const SPOKEN_FADE_MS = 10000;
+// The user's voice comes from the server's /tts (ElevenLabs, cached on the board). The active device
+// prefetches every visible phrase into memory so a NOD plays instantly, even if the network drops.
+const TTS_ENABLED = true;
+
+// ------------------------------------------------------------------ local settings + device id
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+};
+const DEFAULTS = { size: "normal", theme: "dark", voice: "on", camera: "on" };
+const settings = { ...DEFAULTS, ...store.get("sirenize.settings", {}) };
+function saveSettings() { store.set("sirenize.settings", settings); }
+
+function deviceName() {
+  const ua = navigator.userAgent;
+  if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return "iPad";
+  if (/iPhone/.test(ua)) return "iPhone";
+  if (/Android/.test(ua)) return /Mobile/.test(ua) ? "Android phone" : "Android tablet";
+  return "Computer";
+}
+let deviceId = store.get("sirenize.device", null);
+if (!deviceId) {
+  deviceId = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now());
+  store.set("sirenize.device", deviceId);
+}
+const DEVICE_NAME = deviceName();
+
+// ------------------------------------------------------------------ state
+const $ = (id) => document.getElementById(id);
+let S = null;                    // last STATE from the server
+let ws = null, rtt = null, pingN = 0;
+const pings = {};
+let audioUnlocked = false, currentAudio = null, voiceId = null;
+const player = new Audio();             // one element, unlocked by the first tap (iOS rule)
+player.preload = "auto";
+let camReady = false, camFailed = false, camStream = null, inFlight = false, lastSentAt = 0, lastThumb = null;
+let failCount = 0, backoffUntil = 0, lastPredictMs = null;
+let spokenSeqShown = -1, spokenTimer = null, lastQuestionId = null, wakeLock = null;
+const audioCache = new Map();
+
+const isActive = () => !!(S && S.active && S.active.id === deviceId);
+const rowVisible = () => !!(S && (S.question || !S.row_hidden));
+
+// ------------------------------------------------------------------ tiles
+const suggTiles = [0, 1, 2, 3].map(() => {
+  const el = document.createElement("div"); el.className = "tile"; $("sugg").appendChild(el); return el;
+});
+let gridTiles = [], gridKey = "";
+
+function syncGrid(grid) {
+  const key = grid.map((g) => g.text + "|" + g.cat).join("\n");
+  if (key === gridKey) return;
+  gridKey = key;
+  $("grid").innerHTML = "";
+  gridTiles = grid.map((g) => {
+    const el = document.createElement("div");
+    el.className = "tile"; el.textContent = g.text; el.dataset.cat = g.cat;
+    $("grid").appendChild(el); return el;
+  });
+  $("grid").classList.toggle("dense", grid.length > 9 && innerWidth < 700);
+}
+
+// Scan order elements, identical to the server's scan_order(): [4 row tiles if visible] + grid.
+function orderEls() { return (rowVisible() ? suggTiles : []).concat(gridTiles); }
+
+// Tile text: max 2 lines, never truncated. Shrink only when needed, never below 22px.
+function fitTile(el) {
+  const key = el.textContent + "|" + settings.size + "|" + innerWidth + "|" + innerHeight;
+  if (el.dataset.fit === key) return;
+  el.dataset.fit = key;
+  el.style.fontSize = "";
+  let size = parseFloat(getComputedStyle(el).fontSize);
+  const tooBig = () => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1 ||
+    (el.firstChild && textLines(el) > 2);
+  while (tooBig() && size > 22) { size -= 1; el.style.fontSize = size + "px"; }
+}
+function textLines(el) {
+  const r = document.createRange(); r.selectNodeContents(el);
+  return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size;
+}
+
+function fitSpoken() {
+  const el = $("spoken");
+  el.style.fontSize = "";
+  let size = parseFloat(getComputedStyle(el).fontSize);
+  while (el.scrollHeight > el.clientHeight + 1 && size > 40) { size -= 2; el.style.fontSize = size + "px"; }
+}
+
+// ------------------------------------------------------------------ render from server state
+function render() {
+  if (!S) return;
+  syncGrid(S.grid);
+  const q = S.question;
+  const row = q ? q.options : S.suggestions.phrases;
+  suggTiles.forEach((el, i) => { el.textContent = (row && row[i]) || ""; });
+  [...suggTiles, ...gridTiles].forEach(fitTile);
+  [...suggTiles, ...gridTiles].forEach((el) => el.classList.remove("hi"));
+  const els = orderEls();
+  if (S.highlight >= 0 && els[S.highlight]) els[S.highlight].classList.add("hi");
+
+  $("suggSection").classList.toggle("hidden", !rowVisible());
+  $("suggSection").classList.toggle("offline", !q && S.suggestions.source !== "camera");
+  $("suggSection").classList.toggle("asking", !!q);
+  $("suggLabel").textContent = q ? "Your answer" : "Suggested";
+  $("spokenBar").classList.toggle("asking", !!q);
+  $("seeing").textContent = q ? "" : (S.suggestions.source === "camera" && S.suggestions.scene ? `Seeing: ${S.suggestions.scene}` : "");
+
+  renderSpoken();
+  renderDevice();
+  renderStatus();
+
+  // Tell the server the question is on screen (latency measurement), once, from the active device.
+  if (q && q.id !== lastQuestionId) { lastQuestionId = q.id; if (isActive()) wsSend({ type: "SHOWN", id: q.id }); }
+  if (!q) lastQuestionId = null;
+}
+
+function renderSpoken() {
+  const sp = S.spoken, el = $("spoken");
+  $("spokenBar").classList.toggle("message", !!sp && sp.kind === "message");
+  if (!sp) { el.className = "empty"; el.textContent = "Nothing yet"; $("spokenLabel").textContent = "Spoken"; return; }
+  $("spokenLabel").textContent = sp.kind === "question" ? `${sp.asker || "Someone"} asks`
+    : sp.kind === "heard" ? "Someone said" : sp.kind === "message" ? "Message" : "Spoken";
+  const key = sp.seq + "|" + sp.kind + "|" + sp.text;
+  if (key === spokenSeqShown) return;
+  spokenSeqShown = key;
+  el.className = ""; el.textContent = sp.text; fitSpoken();
+  clearTimeout(spokenTimer);
+  if (sp.kind !== "question" && sp.kind !== "heard") spokenTimer = setTimeout(() => el.classList.add("stale"), SPOKEN_FADE_MS);
+}
+
+function renderDevice() {
+  const a = S.active || {};
+  const bar = $("deviceBar");
+  document.body.classList.toggle("mirror", !isActive());
+  if (isActive()) {
+    bar.classList.toggle("show", !audioUnlocked);
+    $("deviceText").innerHTML = "<b>Talking on this device</b> · tap to turn on the voice";
+    $("talkHere").hidden = true; $("voiceBtn").hidden = false;
+  } else {
+    bar.classList.add("show");
+    $("deviceText").innerHTML = a.id ? `Active on <b>${escapeHtml(a.name || "another device")}</b>` : "No device is talking yet";
+    $("talkHere").hidden = false; $("voiceBtn").hidden = true;
+  }
+}
+
+function renderStatus() {
+  const open = ws && ws.readyState === WebSocket.OPEN;
+  const mega = S ? S.mega : true;
+  $("connDot").className = "dot " + (!open ? "bad" : mega ? "ok" : "warn");
+  $("connText").textContent = !open ? "Reconnecting" : mega ? "Connected" : "Headband not responding";
+  const camOn = isActive() && settings.camera === "on" && camReady;
+  $("camDot").className = "dot " + (inFlight ? "sending" : camOn ? "ok" : "");
+  $("camText").textContent = !isActive() ? "Camera (other device)" : settings.camera !== "on" ? "Camera off"
+    : camFailed ? "No camera" : inFlight ? "Looking" : camReady ? "Camera" : "Camera off";
+  const voiceOn = settings.voice === "on";
+  $("voiceDot").className = "dot " + (isActive() && voiceOn && audioUnlocked ? "ok" : "");
+  const vname = S && S.voice ? S.voice.name : "";
+  $("voiceText").textContent = !isActive() ? "Silent (mirror)" : !voiceOn ? "Voice off"
+    : audioUnlocked ? `Voice ready${vname ? " · " + vname : ""}` : "Voice: tap to enable";
+  $("debug").textContent = `${DEVICE_NAME} · ${deviceId.slice(0, 6)} · ${isActive() ? "ACTIVE" : "mirror"} · rtt ${rtt ?? "–"} ms` +
+    ` · gemini ${lastPredictMs ?? "–"} ms · fails ${failCount}`;
+}
+
+const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// ------------------------------------------------------------------ speech (active device only)
+const ttsUrl = (p) => `/tts?v=${encodeURIComponent(voiceId || "")}&text=${encodeURIComponent(p)}`;
+const cacheKey = (p) => (voiceId || "") + "|" + p;
+
+function prefetchAudio(phrases) {
+  if (!TTS_ENABLED || !isActive() || !S || !S.voice || !S.voice.tts) return;
+  phrases.forEach((p) => {
+    if (!p || audioCache.has(cacheKey(p))) return;
+    audioCache.set(cacheKey(p), null);            // in flight
+    fetch(ttsUrl(p)).then((r) => r.ok ? r.blob() : null)
+      .then((b) => { if (b) audioCache.set(cacheKey(p), URL.createObjectURL(b)); else audioCache.delete(cacheKey(p)); })
+      .catch(() => audioCache.delete(cacheKey(p)));
+  });
+}
+
+function prefetchVisible() {
+  if (!S) return;
+  prefetchAudio([...S.grid.map((g) => g.text), ...S.suggestions.phrases, ...(S.question ? S.question.options : [])]);
+}
+
+function onVoiceChange() {
+  const id = S && S.voice ? S.voice.id : null;
+  if (id === voiceId) return;
+  voiceId = id;
+  audioCache.forEach((u) => { if (u) URL.revokeObjectURL(u); });
+  audioCache.clear();
+  prefetchVisible();
+}
+
+function speak(text) {
+  if (!isActive() || settings.voice !== "on" || !audioUnlocked) return;
+  // 1) prefetched clip  2) live /tts  3) speechSynthesis
+  if (TTS_ENABLED && S && S.voice && S.voice.tts) {
+    const src = audioCache.get(cacheKey(text)) || ttsUrl(text);
+    stopSpeech();
+    player.onerror = () => speakLocal(text);    // no network and not cached -> device voice
+    player.src = src;
+    currentAudio = player;
+    player.play().catch(() => speakLocal(text));
+    return;
+  }
+  speakLocal(text);
+}
+
+function speakLocal(text) {
+  if (!("speechSynthesis" in window)) return;
+  const u = new SpeechSynthesisUtterance(text);
+  u.rate = 0.95;
+  if (speechSynthesis.speaking || speechSynthesis.pending) {
+    speechSynthesis.cancel();
+    setTimeout(() => speechSynthesis.speak(u), 80);   // iOS swallows speak() right after cancel()
+  } else {
+    speechSynthesis.speak(u);
+  }
+}
+
+function stopSpeech() {
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  if (currentAudio) { currentAudio.pause(); currentAudio.onerror = null; currentAudio = null; }
+}
+
+// A tiny silent WAV, played during the user's tap so iOS lets this page play audio later.
+const SILENT = "data:audio/wav;base64,UklGRmQGAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YUAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";   // 0.1 s of real silence
+function unlockAudio() {
+  try { player.src = SILENT; player.play().catch(() => {}); } catch (e) {}
+  if ("speechSynthesis" in window) speechSynthesis.speak(new SpeechSynthesisUtterance(""));
+  audioUnlocked = true;
+}
+
+// ------------------------------------------------------------------ selection feedback
+function pulse(el) {
+  if (!el) return;
+  el.classList.remove("pulse"); void el.offsetWidth; el.classList.add("pulse");
+  setTimeout(() => el.classList.remove("pulse"), 320);
+}
+
+function onSelect(m) {
+  pulse(orderEls()[m.index]);
+  speak(m.text);
+}
+
+// ------------------------------------------------------------------ input
+function wsSend(obj) { if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj)); }
+
+document.addEventListener("click", (e) => {
+  const el = e.target.closest(".tile");
+  if (!el) return;
+  const i = orderEls().indexOf(el);
+  if (i >= 0 && el.textContent) wsSend({ type: "TAP", index: i });
+});
+
+document.addEventListener("keydown", (e) => {
+  const g = { ArrowLeft: "LEFT", ArrowRight: "RIGHT", " ": "NOD", Home: "HOME", h: "HOME" }[e.key];
+  if (!g) return;
+  if (e.key === " ") e.preventDefault();
+  wsSend({ type: "INPUT", gesture: g });
+});
+
+["gesturestart", "gesturechange"].forEach((t) => document.addEventListener(t, (e) => e.preventDefault()));
+
+// ------------------------------------------------------------------ active device
+function claim(force) {
+  wsSend({ type: "CLAIM", force, tz: -new Date().getTimezoneOffset() });
+}
+
+async function talkHere() {             // user tap: unlocks iOS audio, claims, starts camera
+  unlockAudio();
+  $("start").style.display = "none";
+  claim(true);
+  await startCamera();
+  requestWakeLock();
+  renderDevice(); renderStatus();
+}
+$("startBtn").addEventListener("click", (e) => { e.stopPropagation(); talkHere(); });
+$("talkHere").addEventListener("click", (e) => { e.stopPropagation(); talkHere(); });
+$("voiceBtn").addEventListener("click", (e) => { e.stopPropagation(); talkHere(); });
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") { claim(false); requestWakeLock(); }
+});
+
+let wasActive = false;
+function onActiveChange() {
+  const now = isActive();
+  if (now === wasActive) return;
+  wasActive = now;
+  if (now) {
+    $("start").style.display = "none";
+    if (audioUnlocked) { startCamera(); requestWakeLock(); }
+    prefetchVisible();
+  } else {
+    stopSpeech();                         // the old device goes quiet immediately
+    stopCamera();
+    releaseWakeLock();
+  }
+}
+
+async function requestWakeLock() {
+  if (!isActive() || !("wakeLock" in navigator) || document.visibilityState !== "visible") return;
+  try { wakeLock = await navigator.wakeLock.request("screen"); } catch (e) {}
+}
+function releaseWakeLock() { try { wakeLock && wakeLock.release(); } catch (e) {} wakeLock = null; }
+
+// ------------------------------------------------------------------ settings UI
+function applySettings() {
+  document.documentElement.dataset.theme = settings.theme;
+  document.documentElement.dataset.size = settings.size;
+  document.querySelector('meta[name="theme-color"]').content = settings.theme === "light" ? "#F4F5F7" : "#121417";
+  document.querySelectorAll(".seg").forEach((seg) => {
+    const key = seg.dataset.key;
+    const val = key === "row" ? (S && S.row_hidden ? "hide" : "show") : settings[key];
+    seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(val === b.dataset.v)));
+  });
+  if (settings.voice !== "on") stopSpeech();
+  if (settings.camera !== "on") stopCamera(); else if (isActive() && audioUnlocked) startCamera();
+  render();
+}
+
+document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", (e) => {
+  e.stopPropagation();
+  const key = b.parentElement.dataset.key;
+  if (key === "row") { wsSend({ type: "ROW", hidden: b.dataset.v === "hide" }); return; }
+  settings[key] = b.dataset.v;
+  saveSettings();
+  if (key === "camera" && isActive()) wsSend({ type: "CAMERA", on: settings.camera === "on" });
+  applySettings();
+}));
+
+let taps = [];
+$("status").addEventListener("click", () => {
+  const now = Date.now();
+  taps = taps.filter((t) => now - t < 700).concat(now);
+  if (taps.length >= 3) { taps = []; applySettings(); $("settings").classList.add("open"); }
+});
+$("closeSettings").addEventListener("click", () => $("settings").classList.remove("open"));
+$("settings").addEventListener("click", (e) => { if (e.target.id === "settings") $("settings").classList.remove("open"); });
+$("homeBtn").addEventListener("click", (e) => { e.stopPropagation(); wsSend({ type: "INPUT", gesture: "HOME" }); $("settings").classList.remove("open"); });
+
+// ------------------------------------------------------------------ websocket
+function connect() {
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  ws = new WebSocket(`${proto}://${location.host}/ws?device=${encodeURIComponent(deviceId)}&name=${encodeURIComponent(DEVICE_NAME)}`);
+  ws.onopen = () => { renderStatus(); if (document.visibilityState === "visible") claim(false); };
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.type === "STATE") {
+      const prevPhrases = S ? S.suggestions.phrases.join("|") : "";
+      S = m;
+      onActiveChange();
+      onVoiceChange();
+      if (S.suggestions.phrases.join("|") !== prevPhrases) prefetchAudio(S.suggestions.phrases);
+      if (S.question) prefetchAudio(S.question.options);
+      if (!isActive() && S.active && S.active.id) $("start").style.display = "none";
+      applySettings();
+    } else if (m.type === "SELECT") onSelect(m);
+    else if (m.type === "SAY") speak(m.text);
+    else if ("mega" in m && S) { S.mega = m.mega; renderStatus(); }
+    else if ("pong" in m && pings[m.pong]) {
+      rtt = Math.round(performance.now() - pings[m.pong]);
+      delete pings[m.pong];
+      ws.send(JSON.stringify({ rtt }));
+      renderStatus();
+    }
+  };
+  ws.onclose = () => { renderStatus(); setTimeout(connect, 1000); };
+  ws.onerror = () => ws.close();
+}
+
+setInterval(() => {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    pings[++pingN] = performance.now();
+    ws.send(JSON.stringify({ ping: pingN }));
+  }
+}, 2000);
+
+// ------------------------------------------------------------------ camera -> Gemini (active device only)
+const video = $("cam");
+const thumbCanvas = Object.assign(document.createElement("canvas"), { width: 16, height: 16 });
+const thumbCtx = thumbCanvas.getContext("2d", { willReadFrequently: true });
+const frameCanvas = document.createElement("canvas");
+
+async function startCamera() {
+  if (camStream || settings.camera !== "on" || !isActiveOrClaiming()) return;
+  try {
+    if (!navigator.mediaDevices) throw new Error("camera needs HTTPS");
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+    video.srcObject = camStream; video.style.display = "";
+    camReady = true; camFailed = false;
+  } catch (err) {
+    console.warn("Camera:", err);
+    camFailed = true; camReady = false;
+    video.style.display = "none";
+  }
+  renderStatus();
+}
+// talkHere() starts the camera right after claiming, before the server's reply arrives.
+let claimingUntil = 0;
+const isActiveOrClaiming = () => isActive() || performance.now() < claimingUntil;
+$("startBtn").addEventListener("pointerdown", () => { claimingUntil = performance.now() + 3000; });
+$("talkHere").addEventListener("pointerdown", () => { claimingUntil = performance.now() + 3000; });
+$("voiceBtn").addEventListener("pointerdown", () => { claimingUntil = performance.now() + 3000; });
+
+function stopCamera() {
+  if (camStream) camStream.getTracks().forEach((t) => t.stop());
+  camStream = null; camReady = false; video.srcObject = null;
+  lastThumb = null;
+  renderStatus();
+}
+
+function grabThumb() {
+  thumbCtx.drawImage(video, 0, 0, 16, 16);
+  const px = thumbCtx.getImageData(0, 0, 16, 16).data, g = new Float32Array(256);
+  for (let i = 0; i < 256; i++) g[i] = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2];
+  return g;
+}
+function diff(a, b) { let s = 0; for (let i = 0; i < 256; i++) s += Math.abs(a[i] - b[i]); return s / 256; }
+
+function grabJpegB64() {
+  const w = video.videoWidth, h = video.videoHeight, k = 512 / Math.max(w, h);
+  frameCanvas.width = Math.round(w * Math.min(1, k));
+  frameCanvas.height = Math.round(h * Math.min(1, k));
+  frameCanvas.getContext("2d").drawImage(video, 0, 0, frameCanvas.width, frameCanvas.height);
+  return frameCanvas.toDataURL("image/jpeg", 0.6).split(",", 2)[1];
+}
+
+async function sendFrame(thumb) {
+  inFlight = true; lastSentAt = performance.now(); lastThumb = thumb;
+  renderStatus();
+  const now = new Date();
+  let res = null;
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 6000);
+    const r = await fetch("/predict", {
+      method: "POST", headers: { "Content-Type": "application/json", "X-Device": deviceId }, signal: ctrl.signal,
+      body: JSON.stringify({ image_b64: grabJpegB64(), recent: [],
+        local_time: `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}` }),
+    });
+    clearTimeout(t);
+    res = await r.json();
+  } catch (err) {
+    res = { ok: false, reason: "network: " + (err.name || err) };
+  } finally {
+    inFlight = false;
+  }
+  // The server applies good results to the shared Suggested row; here we only manage back-off.
+  if (res.ok) { failCount = 0; backoffUntil = 0; lastPredictMs = res.ms; }
+  else if (res.reason !== "not the active device") {
+    failCount++;
+    backoffUntil = performance.now() + Math.min(4000 * 2 ** (failCount - 1), 30000);
+  }
+  renderStatus();
+}
+
+setInterval(() => {
+  if (!isActive() || settings.camera !== "on" || !camReady || inFlight || video.readyState < 2) return;
+  const now = performance.now();
+  if (now < backoffUntil) return;
+  const since = now - lastSentAt;
+  if (since < MIN_SEND_MS) return;
+  const thumb = grabThumb();
+  if (!lastThumb || since >= MAX_SEND_MS || diff(thumb, lastThumb) > DIFF_THRESHOLD) sendFrame(thumb);
+}, 500);
+
+// ------------------------------------------------------------------ start
+addEventListener("resize", () => { gridKey = ""; render(); });
+applySettings();
+connect();
+</script>
+</body>
+</html>

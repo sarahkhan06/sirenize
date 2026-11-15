@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sirenize · Caregiver</title>
+<style>
+  :root {
+    --bg: #FAFAF8; --paper: #FFFFFF; --ink: #1D1F21; --sub: #5F6368; --rule: #E3E3DF; --soft: #F2F2EE;
+    --blue: #1F5FAD; --green: #2E7D4F; --amber: #9A6400; --red: #B3261E; --red-bg: #FCEBEA;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.5 -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  a { color: var(--blue); }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px 48px; }
+
+  header { border-bottom: 1px solid var(--rule); background: var(--paper); }
+  header .wrap { display: flex; align-items: baseline; gap: 16px; padding-top: 18px; padding-bottom: 14px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 20px; font-weight: 600; }
+  header .who { color: var(--sub); }
+  #status { margin-left: auto; color: var(--sub); font-size: 13px; }
+  #status span { margin-left: 14px; white-space: nowrap; }
+  #status b { font-weight: 600; }
+  .ok { color: var(--green); } .warn { color: var(--amber); } .bad { color: var(--red); } .off { color: var(--sub); }
+
+  #alert { display: none; background: var(--red-bg); border-bottom: 1px solid #F1C4C1; }
+  #alert.on { display: block; }
+  #alert .wrap { display: flex; align-items: center; gap: 16px; padding-top: 12px; padding-bottom: 12px; }
+  #alert strong { color: var(--red); }
+
+  h2 { font-size: 17px; font-weight: 600; margin: 32px 0 4px; }
+  .note { color: var(--sub); font-size: 13px; margin: 0 0 14px; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; }
+  @media (max-width: 900px) { .cols { grid-template-columns: 1fr; gap: 0; } }
+
+  table { width: 100%; border-collapse: collapse; background: var(--paper); border: 1px solid var(--rule); }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { font-weight: 600; font-size: 13px; color: var(--sub); background: var(--soft); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.urgent td { background: var(--red-bg); }
+  tr.urgent td:first-child { box-shadow: inset 3px 0 var(--red); }
+  .scroll { max-height: 460px; overflow-y: auto; border: 1px solid var(--rule); }
+  .scroll table { border: 0; }
+  .muted { color: var(--sub); }
+
+  .btn { text-decoration: none; display: inline-block; padding: 7px 14px; border: 1px solid #C9C9C4; border-radius: 6px; background: var(--paper); cursor: pointer; }
+  .btn:hover { background: var(--soft); }
+  .btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
+
+  .box { background: var(--paper); border: 1px solid var(--rule); padding: 16px; }
+  .consent { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; background: #FFF8E6;
+    border: 1px solid #EFD9A6; margin-bottom: 14px; }
+  .consent input { width: 18px; height: 18px; margin-top: 3px; flex: none; }
+  #voiceBox.locked .needs-consent { opacity: .4; pointer-events: none; }
+  .tabs { display: flex; border-bottom: 1px solid var(--rule); margin-bottom: 12px; }
+  .tabs button { border: 0; background: none; padding: 8px 12px; cursor: pointer; color: var(--sub); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .tabs button.sel { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600; }
+  .vtab { display: none; } .vtab.sel { display: block; }
+  .passage { background: var(--soft); padding: 12px 14px; font-size: 16px; line-height: 1.6; }
+  #recTimer { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 3.5em; }
+  .meterTrack { height: 6px; background: var(--soft); flex: 1; min-width: 120px; }
+  .meterFill { height: 100%; width: 0; background: var(--green); }
+  .list { max-height: 220px; overflow-y: auto; border: 1px solid var(--rule); }
+  .list .item { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--rule); }
+  .list .item span { flex: 1; }
+  #previewBox { display: none; border-top: 1px solid var(--rule); margin-top: 14px; padding-top: 12px; }
+  #voiceMsg { min-height: 1.4em; margin-top: 8px; }
+  textarea { width: 100%; padding: 8px 10px; border: 1px solid #C9C9C4; border-radius: 6px; resize: vertical; }
+  .stat { display: inline-block; margin-right: 28px; }
+  .stat b { display: block; font-size: 22px; font-weight: 600; }
+  .stat span { color: var(--sub); font-size: 13px; }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Sirenize</h1><span class="who" id="who">Caregiver</span>
+  <div id="status">connecting…</div>
+</div></header>
+
+<div id="alert"><div class="wrap">
+  <div><strong>Urgent:</strong> <span id="alertText"></span> <span class="muted" id="alertWhen"></span></div>
+  <button class="btn" id="dismissBtn" style="margin-left:auto">Dismiss</button>
+</div></div>
+
+<main class="wrap">
+  <div class="cols">
+    <section>
+      <h2>Conversation</h2>
+      <p class="note">Everything said on her screen, newest first. This page only reads; it never speaks or changes her screen.</p>
+      <div class="scroll"><table>
+        <thead><tr><th style="width:88px">Time</th><th>Said</th><th style="width:110px">How</th></tr></thead>
+        <tbody id="convo"><tr><td colspan="3" class="muted">Nothing said yet.</td></tr></tbody>
+      </table></div>
+    </section>
+
+    <section>
+      <h2>Voice</h2>
+      <p class="note" id="voiceCurrent">Loading…</p>
+      <div class="box locked" id="voiceBox">
+        <label class="consent"><input type="checkbox" id="consent">
+          <span>This is my voice, or I'm the user's authorized caregiver/guardian, and I consent to creating a voice clone.</span></label>
+        <div class="needs-consent">
+          <div class="tabs" id="vtabs">
+            <button data-t="record" class="sel">Record</button><button data-t="upload">Upload recordings</button>
+            <button data-t="pick">Choose a voice</button><button data-t="describe">Describe a voice</button>
+          </div>
+          <div class="vtab sel" id="t-record">
+            <div class="passage">Hi, it's me. I'm recording my voice so I can keep talking to the people I love.
+              Some days are harder than others, but I still have plenty to say. I like a good cup of coffee in the morning,
+              my favorite music, and long conversations with family and friends. Thank you for listening, and for helping me.
+              When you hear this voice, I hope it sounds just like me.</div>
+            <div class="row"><button class="btn" id="recBtn">Start recording</button><span id="recTimer">0:00</span>
+              <div class="meterTrack"><div class="meterFill" id="meter"></div></div></div>
+            <div class="note">Aim for one to two minutes. Reading it twice is fine.</div>
+          </div>
+          <div class="vtab" id="t-upload">
+            <p class="note">Voicemails, videos or voice memos (mp3, m4a, wav, mp4, mov) with only her speaking. Silences are trimmed.</p>
+            <input type="file" id="fileIn" multiple accept="audio/*,video/*,.m4a,.mp3,.wav,.mp4,.mov">
+          </div>
+          <div class="vtab" id="t-pick"><div class="list" id="vlist"><div class="item muted">Loading voices…</div></div></div>
+          <div class="vtab" id="t-describe">
+            <textarea id="vdesc" rows="2" placeholder="For example: a warm, calm woman's voice in her sixties with a soft Texas accent"></textarea>
+            <div class="row"><button class="btn" id="designBtn">Make previews</button></div>
+            <div class="list" id="designList" style="display:none"></div>
+          </div>
+          <div class="row" style="border-top:1px solid var(--rule);padding-top:12px;margin-top:14px">
+            <span id="sampleSecs" class="muted">Usable audio: 0 s</span>
+            <button class="btn primary" id="cloneBtn" disabled>Create voice</button>
+            <button class="btn" id="clearBtn">Clear audio</button>
+          </div>
+          <div id="previewBox">
+            <div id="previewTitle" style="font-weight:600"></div>
+            <div class="row" id="previewBtns"></div>
+            <div class="row"><button class="btn primary" id="approveBtn">Use this voice</button><button class="btn" id="redoBtn">Start over</button></div>
+          </div>
+          <div id="voiceMsg" class="muted"></div>
+          <div class="row" style="margin-top:4px"><button class="btn" id="deleteVoiceBtn">Delete voice</button>
+            <span class="muted" id="voicePlan" style="font-size:13px"></span></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <h2>Data</h2>
+  <p class="note">Collected on the board. Download it any time.</p>
+  <div id="stats"></div>
+  <div class="cols" style="margin-top:16px">
+    <div>
+      <table><thead><tr><th>Most used phrases</th><th class="num">Times</th></tr></thead><tbody id="topPhrases"></tbody></table>
+    </div>
+    <div>
+      <table><thead><tr><th>Selecting with head movements</th><th class="num">Picks</th><th class="num">Avg moves</th><th class="num">Avg time</th></tr></thead>
+        <tbody id="speed"></tbody></table>
+    </div>
+  </div>
+  <div class="row" style="margin-top:14px">
+    <a class="btn" href="/export/conversation.csv">Download conversation (CSV)</a>
+    <a class="btn" href="/export/selections.csv">Download selection timings (CSV)</a>
+  </div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmtTime = (ms) => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const HOW = { grid: "grid", suggested: "suggested", tap: "tapped", answer: "answer", caregiver: "message" };
+let userName = "her", alertOn = null, rows = 0;
+
+// ------------------------------------------------------------------ status line
+function setHealth(h) {
+  const item = (label, v, okText, badText) => {
+    const cls = v.ok === true ? "ok" : v.ok === false ? "bad" : "off";
+    return `<span title="${esc(v.err || "")}">${label}: <b class="${cls}">${v.ok === true ? okText : v.ok === false ? badText : "not set up"}</b></span>`;
+  };
+  const ph = h.phone || {};
+  $("status").innerHTML =
+    item("Sensor", h.sensor || {}, "connected", "not responding") +
+    `<span>Screen: <b class="${ph.active ? "ok" : ph.ok ? "warn" : "bad"}">${ph.active ? esc(ph.active) : ph.ok ? "open, not talking" : "none open"}</b></span>` +
+    item("Voice", h.elevenlabs || {}, "ok", "error") +
+    item("Camera AI", h.gemini || {}, "ok", "error") +
+    item("Internet", h.internet || {}, "ok", "offline");
+}
+
+// ------------------------------------------------------------------ conversation
+function addRow(e, prepend = true) {
+  if (!rows) $("convo").innerHTML = "";
+  rows++;
+  const tr = document.createElement("tr");
+  if (e.urgent) tr.className = "urgent";
+  tr.innerHTML = `<td class="muted">${fmtTime(e.ts)}</td><td>${esc(e.text)}</td><td class="muted">${esc(HOW[e.source] || e.source)}</td>`;
+  prepend ? $("convo").prepend(tr) : $("convo").appendChild(tr);
+}
+
+// ------------------------------------------------------------------ data
+function setSummary(s) {
+  if (!s) return;
+  $("stats").innerHTML = `<span class="stat"><b>${s.today}</b><span>phrases today</span></span>
+    <span class="stat"><b>${s.total}</b><span>all time</span></span>
+    <span class="stat"><b>${s.urgent_today}</b><span>urgent today</span></span>
+    <span class="stat"><b>${(s.gestures.LEFT || 0) + (s.gestures.RIGHT || 0)}</b><span>tilts since start</span></span>
+    <span class="stat"><b>${s.gestures.NOD || 0}</b><span>nods since start</span></span>`;
+  $("topPhrases").innerHTML = s.top_phrases.length ? s.top_phrases.map(([p, n]) =>
+    `<tr><td>${esc(p)}</td><td class="num">${n}</td></tr>`).join("") : `<tr><td colspan="2" class="muted">No data yet.</td></tr>`;
+  const names = { suggested: "From suggestions", fixed: "From the main grid" };
+  const sp = Object.entries(s.speed);
+  $("speed").innerHTML = sp.length ? sp.map(([k, v]) =>
+    `<tr><td>${names[k] || k}</td><td class="num">${v.n}</td><td class="num">${v.avg_moves}</td><td class="num">${v.avg_seconds} s</td></tr>`).join("")
+    : `<tr><td colspan="4" class="muted">No data yet.</td></tr>`;
+}
+
+// ------------------------------------------------------------------ urgent alerts (display only)
+let audioCtx = null, beepTimer = null;
+document.addEventListener("click", () => { if (!audioCtx) try { audioCtx = new AudioContext(); } catch (e) {} }, { once: true });
+function beep() {
+  if (!audioCtx) return;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.frequency.value = 880;
+  g.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.25, audioCtx.currentTime + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.45);
+  o.connect(g).connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + 0.5);
+}
+function showAlert(a) {
+  alertOn = a;
+  $("alertText").textContent = `${userName} said “${a.text}”`;
+  $("alertWhen").textContent = "at " + fmtTime(a.ts);
+  $("alert").classList.add("on");
+  clearInterval(beepTimer); beep(); beepTimer = setInterval(beep, 2000);
+}
+function clearAlert() { alertOn = null; $("alert").classList.remove("on"); clearInterval(beepTimer); }
+$("dismissBtn").addEventListener("click", async () => { await fetch("/alert/clear", { method: "POST" }); clearAlert(); });
+
+// ------------------------------------------------------------------ voice
+const MIC_HELP = "Recording needs a secure page: open this dashboard at http://localhost:8081 (see the setup notes).";
+async function getMic() {
+  if (!window.isSecureContext || !navigator.mediaDevices) throw new Error(MIC_HELP);
+  return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+}
+function meter(stream, onLevel) {
+  const ctx = new AudioContext(), an = ctx.createAnalyser();
+  ctx.createMediaStreamSource(stream).connect(an); an.fftSize = 1024;
+  const buf = new Float32Array(an.fftSize); let alive = true;
+  (function tick() { if (!alive) return; an.getFloatTimeDomainData(buf);
+    let s = 0; for (const v of buf) s += v * v; onLevel(Math.sqrt(s / buf.length)); requestAnimationFrame(tick); })();
+  return () => { alive = false; ctx.close(); };
+}
+const pickMime = () => ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || "";
+
+let voiceCandidate = null, recStream = null, recorder = null, recChunks = [], recStart = 0, recTimer = null, stopMeter = null;
+const consentOk = () => $("consent").checked;
+$("consent").addEventListener("change", () => $("voiceBox").classList.toggle("locked", !consentOk()));
+document.querySelectorAll("#vtabs button").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll("#vtabs button").forEach((x) => x.classList.toggle("sel", x === b));
+  document.querySelectorAll(".vtab").forEach((t) => t.classList.toggle("sel", t.id === "t-" + b.dataset.t));
+  if (b.dataset.t === "pick") loadLibrary();
+}));
+const vmsg = (t) => { $("voiceMsg").textContent = t; };
+
+async function loadVoice() {
+  try {
+    const d = await (await fetch("/voice")).json();
+    const v = d.voice;
+    $("voiceCurrent").textContent = v.is_user
+      ? `Her screen speaks with “${v.name}” (${v.source === "clone" ? "her own voice" : v.source === "designed" ? "designed voice" : "chosen voice"}, ${v.created ? new Date(v.created).toLocaleDateString() : ""}).`
+      : "Her screen uses the default voice. Create her own voice below.";
+    $("deleteVoiceBtn").disabled = !v.is_user;
+    $("voicePlan").textContent = d.plan ? `ElevenLabs ${d.plan} plan · ${d.can_clone ? "voice cloning available" : "voice cloning not on this plan"}` +
+      (d.credits ? ` · ${d.credits.used.toLocaleString()} of ${d.credits.limit.toLocaleString()} credits used` : "") : (d.plan_err || "");
+    setSamples(d.samples_seconds || 0);
+  } catch (e) {}
+}
+function setSamples(secs) {
+  $("sampleSecs").textContent = `Usable audio: ${secs} s` + (secs && secs < 30 ? " (60 s or more works best)" : "");
+  $("cloneBtn").disabled = secs < 10;
+}
+
+async function uploadBlobs(files) {
+  if (!consentOk()) return vmsg("Please confirm consent first.");
+  const fd = new FormData();
+  fd.append("consent", "yes");                       // must come before the audio
+  for (const f of files) fd.append("file", f, f.name || "recording.webm");
+  vmsg("Processing audio…");
+  const d = await (await fetch("/voice/upload", { method: "POST", body: fd })).json();
+  if (!d.ok) return vmsg(d.reason);
+  vmsg(d.added.length ? `Added ${d.added.map((a) => `${a.name} (${a.seconds} s)`).join(", ")}.` : "No speech found in that file.");
+  setSamples(d.total_seconds);
+}
+$("fileIn").addEventListener("change", (e) => { if (e.target.files.length) uploadBlobs([...e.target.files]); e.target.value = ""; });
+$("clearBtn").addEventListener("click", async () => { const d = await (await fetch("/voice/clear", { method: "POST" })).json(); setSamples(d.total_seconds); vmsg("Audio cleared."); });
+
+$("recBtn").addEventListener("click", async () => {
+  if (recorder && recorder.state === "recording") { recorder.stop(); return; }
+  if (!consentOk()) return vmsg("Please confirm consent first.");
+  try { recStream = await getMic(); } catch (e) { return vmsg(e.message); }
+  recChunks = [];
+  recorder = new MediaRecorder(recStream, pickMime() ? { mimeType: pickMime() } : {});
+  recorder.ondataavailable = (e) => { if (e.data.size) recChunks.push(e.data); };
+  recorder.onstop = () => {
+    clearInterval(recTimer); stopMeter && stopMeter(); recStream.getTracks().forEach((t) => t.stop());
+    $("recBtn").textContent = "Start recording"; $("meter").style.width = "0";
+    uploadBlobs([new File(recChunks, "recording.webm", { type: recorder.mimeType || "audio/webm" })]);
+  };
+  recorder.start(); recStart = Date.now();
+  stopMeter = meter(recStream, (rms) => { $("meter").style.width = Math.min(100, rms * 600) + "%"; });
+  recTimer = setInterval(() => { const s = Math.floor((Date.now() - recStart) / 1000); $("recTimer").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }, 250);
+  $("recBtn").textContent = "Stop recording";
+});
+
+$("cloneBtn").addEventListener("click", async () => {
+  if (!consentOk()) return vmsg("Please confirm consent first.");
+  $("cloneBtn").disabled = true; vmsg("Creating the voice. This takes about a minute.");
+  const d = await (await fetch("/voice/clone", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ consent: true, name: `${userName}'s voice` }) })).json();
+  if (!d.ok) { vmsg(`${d.reason}${d.fallback ? " " + d.fallback : ""}`); $("cloneBtn").disabled = false; return; }
+  vmsg(`Voice created in ${d.seconds} s. The recordings were deleted from the board. Listen, then choose.`);
+  setSamples(0);
+  showPreview({ voice_id: d.voice_id, name: d.name, source: "clone" });
+});
+
+function showPreview(v) {
+  voiceCandidate = v;
+  $("previewBox").style.display = "block";
+  $("previewTitle").textContent = `Listen: ${v.name}`;
+  $("previewBtns").innerHTML = ["Hi, it's me.", "I love you.", "I need help."].map((t, i) =>
+    `<button class="btn" data-i="${i}">Play “${esc(t)}”</button>`).join("");
+  $("previewBtns").querySelectorAll("button").forEach((b) => b.addEventListener("click", () =>
+    new Audio(`/voice/preview?v=${encodeURIComponent(v.voice_id)}&i=${b.dataset.i}`).play()));
+}
+$("redoBtn").addEventListener("click", () => { $("previewBox").style.display = "none"; voiceCandidate = null; vmsg("Record or upload again."); });
+$("approveBtn").addEventListener("click", async () => {
+  if (!voiceCandidate) return;
+  const d = await (await fetch("/voice/approve", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(voiceCandidate) })).json();
+  if (!d.ok) return vmsg(d.reason);
+  $("previewBox").style.display = "none";
+  vmsg(`Saved. Re-making ${d.total} phrases in this voice…`);
+  loadVoice();
+});
+function onVoiceProgress(m) {
+  if (m.total) vmsg(m.running ? `Re-making phrases in the new voice: ${m.done} of ${m.total}` : `Done. ${m.done} of ${m.total} phrases are ready, and her screen now uses this voice.`);
+  if (!m.running) loadVoice();
+}
+$("deleteVoiceBtn").addEventListener("click", async () => {
+  if (!confirm("Delete this voice? It is removed from ElevenLabs and her screen goes back to the default voice.")) return;
+  const d = await (await fetch("/voice/delete", { method: "POST" })).json();
+  vmsg(d.ok ? `Deleted. ElevenLabs replied: ${d.api_response}. Her screen uses the default voice again.` : `Couldn't delete: ${d.reason}`);
+  loadVoice();
+});
+
+let libLoaded = false;
+async function loadLibrary() {
+  if (libLoaded) return;
+  const d = await (await fetch("/voice/library")).json();
+  if (!d.ok) { $("vlist").innerHTML = `<div class="item bad">${esc(d.reason)}</div>`; return; }
+  libLoaded = true;
+  $("vlist").innerHTML = d.voices.map((v) => `<div class="item"><span>${esc(v.name)} <span class="muted">${esc(Object.values(v.labels).join(", "))}</span></span>
+    ${v.preview_url ? `<button class="btn" data-play="${esc(v.preview_url)}">Play</button>` : ""}
+    <button class="btn" data-use="${esc(v.voice_id)}" data-name="${esc(v.name)}">Try</button></div>`).join("");
+  $("vlist").querySelectorAll("[data-play]").forEach((b) => b.addEventListener("click", () => new Audio(b.dataset.play).play()));
+  $("vlist").querySelectorAll("[data-use]").forEach((b) => b.addEventListener("click", () =>
+    showPreview({ voice_id: b.dataset.use, name: b.dataset.name, source: "premade" })));
+}
+
+$("designBtn").addEventListener("click", async () => {
+  const desc = $("vdesc").value.trim();
+  $("designBtn").disabled = true; vmsg("Making previews (10 to 20 seconds)…");
+  const d = await (await fetch("/voice/design", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ description: desc }) })).json();
+  $("designBtn").disabled = false;
+  if (!d.ok) return vmsg(d.reason);
+  vmsg("Play each one and pick the closest.");
+  $("designList").style.display = "block";
+  $("designList").innerHTML = d.previews.map((p, i) => `<div class="item"><span>Option ${i + 1}</span>
+    <button class="btn" data-a="${i}">Play</button><button class="btn" data-save="${esc(p.generated_voice_id)}">Try this one</button></div>`).join("");
+  $("designList").querySelectorAll("[data-a]").forEach((b) => b.addEventListener("click", () => {
+    const p = d.previews[b.dataset.a]; new Audio(`data:${p.media_type};base64,${p.audio}`).play(); }));
+  $("designList").querySelectorAll("[data-save]").forEach((b) => b.addEventListener("click", async () => {
+    vmsg("Saving the designed voice…");
+    const s = await (await fetch("/voice/design/save", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ generated_voice_id: b.dataset.save, description: d.description, name: `${userName}'s voice` }) })).json();
+    if (!s.ok) return vmsg(s.reason);
+    showPreview({ voice_id: s.voice_id, name: s.name, source: "designed" });
+  }));
+});
+
+// ------------------------------------------------------------------ live data feed (read-only)
+function connect() {
+  const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+  ws.onclose = () => { $("status").innerHTML = '<span class="bad">reconnecting…</span>'; setTimeout(connect, 1500); };
+  ws.onerror = () => ws.close();
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.type === "INIT") {
+      userName = m.name && !/first name/i.test(m.name) ? m.name : "her";
+      $("who").textContent = userName === "her" ? "Caregiver" : `Caregiver · ${userName}`;
+      rows = 0; $("convo").innerHTML = `<tr><td colspan="3" class="muted">Nothing said yet.</td></tr>`;
+      (m.conversation || []).filter((c) => c.source !== "question" && c.source !== "heard").forEach((c) => addRow(c));
+      setHealth(m.health); setSummary(m.summary);
+      if (m.alert) showAlert(m.alert); else clearAlert();
+    } else if (m.type === "CONVO" && m.entry.source !== "question" && m.entry.source !== "heard") addRow(m.entry);
+    else if (m.type === "HEALTH") setHealth(m);
+    else if (m.type === "SUMMARY") setSummary(m.summary);
+    else if (m.type === "ALERT") { showAlert(m.alert); const r = $("convo").querySelector("tr"); if (r) r.className = "urgent"; }
+    else if (m.type === "ALERT_CLEAR") clearAlert();
+    else if (m.type === "VOICE_PROGRESS") onVoiceProgress(m);
+  };
+}
+connect();
+loadVoice();
+</script>
+</body>
+</html>
