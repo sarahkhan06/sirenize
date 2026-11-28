@@ -71,6 +71,130 @@
     if (target) spy.observe(target);
   });
 
+  // ───────────────────────────── Intro: the launch film plays full screen before the site appears
+  (() => {
+    const intro = $("#intro");
+    const video = $("#introVideo");
+    const film = $("#filmVideo");
+    const dialog = $("#demoDialog");
+    const soundBtn = $("#introSound");
+    const soundLabel = $("#introSoundLabel");
+    const playBtn = $("#introPlay");
+    const POSTER = "assets/film-poster.jpg";
+
+    let held = false; // the visitor paused it, or the browser refused to autoplay
+    let covered = false; // the hero has scrolled up over it
+
+    // Match the letterbox bars to the picture: the bar above takes the colour of the frame's top edge,
+    // the bar below takes the bottom edge, so they still match while one scene wipes into the next.
+    const canvas = document.createElement("canvas");
+    canvas.width = 16;
+    canvas.height = 9;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    const TOP = [0, 7, 8, 15]; // corners and middle of the top row
+    const BOTTOM = [128, 143]; // bottom corners only: captions sit in the middle
+    const tinted = { top: "", bottom: "" };
+    const tint = (source) => {
+      if (!ctx) return;
+      try {
+        ctx.drawImage(source, 0, 0, 16, 9);
+        const px = ctx.getImageData(0, 0, 16, 9).data;
+        const mean = (cells) => `rgb(${[0, 1, 2].map((c) => Math.round(cells.reduce((sum, i) => sum + px[i * 4 + c], 0) / cells.length)).join(", ")})`;
+        const edges = { top: mean(TOP), bottom: mean(BOTTOM) };
+        Object.keys(edges).forEach((side) => {
+          if (edges[side] === tinted[side]) return;
+          tinted[side] = edges[side];
+          intro.style.setProperty(`--edge-${side}`, edges[side]);
+        });
+      } catch {
+        /* a frame that can't be read just keeps the last colours */
+      }
+    };
+    // A still frame stands in when the film isn't going to start by itself.
+    const showPoster = () => {
+      if (video.poster) return;
+      video.poster = POSTER;
+      const still = new Image();
+      still.onload = () => { if (video.paused) tint(still); };
+      still.src = POSTER;
+    };
+
+    const paint = () => {
+      const playing = !video.paused;
+      intro.classList.toggle("is-playing", playing);
+      intro.classList.toggle("is-loud", !video.muted);
+      playBtn.setAttribute("aria-label", playing ? "Pause the film" : "Play the film");
+      soundLabel.textContent = video.muted ? "Turn sound on" : "Mute";
+    };
+
+    // Plays only while it is on screen, and never over the dialog or in a background tab.
+    const sync = () => {
+      const want = !held && !covered && !document.hidden && !dialog.open;
+      if (want && video.paused) {
+        video.play().catch((err) => {
+          if (err.name !== "NotAllowedError") return;
+          held = true;
+          showPoster();
+          paint();
+        });
+      } else if (!want && !video.paused) {
+        video.pause();
+      }
+    };
+
+    if (reduced.matches) {
+      held = true;
+      video.removeAttribute("autoplay");
+      video.pause();
+      showPoster();
+      video.load();
+    }
+
+    playBtn.addEventListener("click", () => {
+      held = !video.paused;
+      sync();
+    });
+    soundBtn.addEventListener("click", () => {
+      video.muted = !video.muted;
+      if (!video.muted) held = false;
+      sync();
+      paint();
+    });
+    video.addEventListener("play", () => {
+      if (!film.paused) film.pause();
+      paint();
+    });
+    video.addEventListener("pause", paint);
+    document.addEventListener("visibilitychange", sync);
+    dialog.addEventListener("close", sync);
+
+    scrollJobs.push((y) => {
+      const p = clamp(y / intro.offsetHeight, 0, 1);
+      intro.parentElement.style.setProperty("--p", p.toFixed(3));
+      intro.classList.toggle("is-away", p > 0.25);
+      nav.classList.toggle("is-shown", p > 0.6);
+      if (covered !== p > 0.9) {
+        covered = p > 0.9;
+        sync();
+      }
+    });
+
+    // Re-read the film's edge colour about ten times a second while it plays.
+    if ("requestVideoFrameCallback" in video) {
+      let n = 0;
+      const frame = () => {
+        if (!video.paused && n++ % 3 === 0) tint(video);
+        video.requestVideoFrameCallback(frame);
+      };
+      video.requestVideoFrameCallback(frame);
+    } else {
+      setInterval(() => { if (!video.paused && video.readyState >= 2) tint(video); }, 150);
+    }
+
+    paint();
+    sync();
+  })();
+
   // ───────────────────────────── Hero: the highlight runs along the phrases, then says the last one
   (() => {
     const strip = $("#strip");
@@ -672,7 +796,6 @@
   // ───────────────────────────── "Want a demo?" dialog
   (() => {
     const dialog = $("#demoDialog");
-    const video = $("#filmVideo");
 
     if (CONTACT.email) {
       const mailto = `mailto:${CONTACT.email}?subject=${encodeURIComponent(CONTACT.subject)}&body=${encodeURIComponent(CONTACT.body)}`;
@@ -699,7 +822,7 @@
 
     $$("[data-demo-open]").forEach((b) =>
       b.addEventListener("click", () => {
-        if (!video.paused) video.pause();
+        $$("video").forEach((v) => v.pause());
         if ("speechSynthesis" in window) speechSynthesis.cancel();
         dialog.showModal();
       }),

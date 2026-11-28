@@ -19,9 +19,10 @@
 <link rel="preload" href="assets/fonts/redaction-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
+<script>document.documentElement.classList.add("js");</script>
 </head>
 <body>
-<a class="skip" href="#main">Skip to content</a>
+<a class="skip" href="#top">Skip to content</a>
 
 <header class="nav" id="nav">
   <div class="nav__bar">
@@ -41,6 +42,34 @@
 </header>
 
 <main id="main">
+
+  <div class="landing">
+  <!-- ───────────────────────────── Intro: the launch film, full screen -->
+  <section class="intro" id="intro" aria-label="The Sirenize launch film">
+    <video class="intro__video" id="introVideo" autoplay muted loop playsinline preload="auto" width="1920" height="1080" aria-label="The Sirenize launch film, 67 seconds">
+      <source src="assets/sirenize-launch.mp4" type="video/mp4">
+    </video>
+    <div class="intro__ui">
+      <a class="intro__pill intro__cue" href="#top">
+        Scroll
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+      <div class="intro__ctl">
+        <button class="intro__pill" type="button" id="introSound">
+          <svg viewBox="0 0 18 16" width="18" height="16" aria-hidden="true">
+            <path d="M2 6h2.5L8 3v10L4.5 10H2z" fill="currentColor"/>
+            <path class="intro__waves" d="M10.5 5.5a3.5 3.5 0 0 1 0 5M12.7 3.3a6.6 6.6 0 0 1 0 9.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            <path class="intro__cross" d="M11.5 6l4 4m0-4l-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+          <span id="introSoundLabel">Turn sound on</span>
+        </button>
+        <button class="intro__pill intro__pill--icon" type="button" id="introPlay" aria-label="Pause the film">
+          <svg class="intro__pause" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 3h2.8v10H4zM9.2 3H12v10H9.2z" fill="currentColor"/></svg>
+          <svg class="intro__play" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4.5 2.5v11l9-5.5z" fill="currentColor"/></svg>
+        </button>
+      </div>
+    </div>
+  </section>
 
   <!-- ───────────────────────────── Hero -->
   <section class="hero" id="top">
@@ -75,6 +104,7 @@
       <p class="strip__note">Tilt to move the box. Nod to say it.</p>
     </div>
   </section>
+  </div>
 
   <!-- ───────────────────────────── Why -->
   <section class="why" id="why">
