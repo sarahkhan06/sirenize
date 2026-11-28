@@ -17,3 +17,7 @@ __pycache__/
 profile.json
 phrases.json
 trials.csv
+
+# Vercel CLI link and local env
+.vercel
+.env.local

@@ -16,6 +16,15 @@ The laptop is only a relay. The phone page does the UI and speech.
 
 ---
 
+## Website (sirenize.us)
+
+The public site lives in `site/`: one static page (`index.html`, `styles.css`, `main.js`) with no build step. `vercel.json` tells Vercel to publish that folder, so the device pages in `public/` are no longer served on the public domain.
+
+- Preview it locally: `python3 -m http.server 4173 --directory site`, then open `http://localhost:4173`.
+- The "Want a demo?" contact email is `CONTACT.email` at the top of `site/main.js`.
+
+---
+
 ## Hardware
 
 | Part | Notes |

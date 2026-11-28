@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sirenize: speak with the smallest movement you have</title>
+<meta name="description" content="Sirenize turns a tilt of the head into spoken words, in your own voice. Winner of Best Project Built with ElevenLabs at HackUTA '26.">
+<meta name="theme-color" content="#0E0F12">
+<link rel="canonical" href="https://www.sirenize.us/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://www.sirenize.us/">
+<meta property="og:title" content="Sirenize: speak with the smallest movement you have">
+<meta property="og:description" content="A tilt of the head becomes spoken words, in your own voice. Winner, Best Project Built with ElevenLabs at HackUTA '26.">
+<meta property="og:image" content="https://www.sirenize.us/assets/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/redaction-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav" id="nav">
+  <div class="nav__bar">
+    <a class="nav__logo" href="#top" aria-label="Sirenize, back to top">
+      <img src="assets/sirenize-logo.png" width="640" height="115" alt="Sirenize">
+    </a>
+    <nav class="nav__links" aria-label="Sections">
+      <a href="#try">Try it</a>
+      <a href="#how">How it works</a>
+      <a href="#voice">The voice</a>
+      <a href="#film">Film</a>
+      <a href="#built">Built with</a>
+    </nav>
+    <button class="btn btn--primary btn--small" type="button" data-demo-open>Want a demo?</button>
+  </div>
+  <div class="nav__progress" aria-hidden="true"><span id="progress"></span></div>
+</header>
+
+<main id="main">
+
+  <!-- ───────────────────────────── Hero -->
+  <section class="hero" id="top">
+    <div class="wrap">
+      <a class="award" href="https://devpost.com/software/maplab" target="_blank" rel="noopener">
+        <span class="award__dot" aria-hidden="true"></span>
+        <span>Winner · Best Project Built with ElevenLabs · HackUTA '26</span>
+      </a>
+      <h1 class="hero__title">Speak with the <span class="mark"><em>smallest movement</em></span> you have.</h1>
+      <p class="hero__lede">Sirenize turns a tilt of the head into spoken words, in your own voice. It is built for people who have lost their speech to ALS, a stroke, cerebral palsy or an injury.</p>
+      <div class="hero__actions">
+        <button class="btn btn--primary" type="button" data-demo-open>Want a demo?</button>
+        <a class="btn btn--ghost" href="#film">
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg>
+          Watch the film <span class="btn__meta">1:07</span>
+        </a>
+      </div>
+    </div>
+
+    <div class="wrap">
+      <div class="strip" id="strip" aria-hidden="true">
+        <div class="strip__box"></div>
+        <div class="strip__tile">I'm in pain</div>
+        <div class="strip__tile">Call Maya</div>
+        <div class="strip__tile">Yes</div>
+        <div class="strip__tile">No</div>
+        <div class="strip__tile">Thank you</div>
+        <div class="strip__tile">Reposition me</div>
+        <div class="strip__tile">I'm cold</div>
+        <div class="strip__tile">I love you</div>
+      </div>
+      <p class="strip__note">Tilt to move the box. Nod to say it.</p>
+    </div>
+  </section>
+
+  <!-- ───────────────────────────── Why -->
+  <section class="why" id="why">
+    <div class="wrap">
+      <div class="stat" data-reveal>
+        <p class="stat__text"><em>1.3 billion</em> people live with a significant disability.</p>
+        <p class="stat__source">Source: World Health Organization</p>
+      </div>
+      <div class="stat" data-reveal>
+        <p class="stat__text">Up to <em>95%</em> of people with ALS can no longer rely on <span class="fade-voice" id="fadeVoice">their voice.</span></p>
+        <p class="stat__source">Source: Beukelman et al., 2011</p>
+      </div>
+      <div class="stat stat--last" data-reveal>
+        <p class="stat__text">They <em>never</em> lose what they want to say.</p>
+      </div>
+    </div>
+
+    <div class="said" id="said">
+      <span class="said__phrase said__phrase--accent" style="--x:14%;--y:14%;--s:1.15" data-speed="0.9">I'm thirsty.</span>
+      <span class="said__phrase" style="--x:68%;--y:8%;--s:1" data-speed="0.5">Thank you.</span>
+      <span class="said__phrase" style="--x:76%;--y:76%;--s:1.05" data-speed="0.7">I'm in pain.</span>
+      <span class="said__phrase" style="--x:18%;--y:82%;--s:1" data-speed="0.4">Call Maya.</span>
+      <span class="said__phrase said__phrase--wide" style="--x:42%;--y:24%;--s:0.9" data-speed="1.1">Not now.</span>
+      <span class="said__phrase said__phrase--wide" style="--x:86%;--y:36%;--s:0.85" data-speed="0.6">I'm cold.</span>
+      <span class="said__phrase said__phrase--wide" style="--x:50%;--y:90%;--s:0.9" data-speed="0.8">Hold my cup.</span>
+      <h2 class="said__line" data-reveal>Everyone deserves a <span class="mark"><em>voice.</em></span></h2>
+    </div>
+  </section>
+
+  <!-- ───────────────────────────── Try it -->
+  <section class="try" id="try">
+    <div class="wrap">
+      <div class="section-head" data-reveal>
+        <p class="label label--teal">Try it</p>
+        <h2 class="h2">Tilt to move. <em>Nod</em> to speak.</h2>
+        <p class="lede">This is the phrase board from the device. Here, the buttons and your keyboard stand in for the glasses.</p>
+      </div>
+
+      <div class="demo" id="demo" role="group" tabindex="-1" aria-label="Sirenize phrase board simulator">
+        <div class="demo__left">
+          <div class="head" aria-hidden="true">
+            <div class="head__glasses" id="glasses">
+              <svg viewBox="0 0 380 150" width="380" height="150">
+                <defs>
+                  <linearGradient id="lens" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stop-color="#23262d"/><stop offset="1" stop-color="#0c0d10"/>
+                  </linearGradient>
+                </defs>
+                <path d="M30 60H62M318 60h32" stroke="#6b6e75" stroke-width="7" stroke-linecap="round"/>
+                <rect x="62" y="32" width="112" height="82" rx="24" fill="url(#lens)" stroke="#d9d9d6" stroke-width="7"/>
+                <rect x="206" y="32" width="112" height="82" rx="24" fill="url(#lens)" stroke="#d9d9d6" stroke-width="7"/>
+                <path d="M174 64q16-14 32 0" fill="none" stroke="#d9d9d6" stroke-width="7" stroke-linecap="round"/>
+                <g transform="translate(14 34)">
+                  <path d="M10 44c0 26-6 40-2 62" fill="none" stroke="#e25b4a" stroke-width="3" stroke-linecap="round"/>
+                  <path d="M17 44c0 28-2 40 4 62" fill="none" stroke="#FFD54A" stroke-width="3" stroke-linecap="round"/>
+                  <path d="M24 44c0 26 6 38 10 62" fill="none" stroke="#e58a2e" stroke-width="3" stroke-linecap="round"/>
+                  <rect width="34" height="46" rx="5" fill="#2a63d6"/>
+                  <rect x="9" y="12" width="16" height="16" rx="2" fill="#0e0f12"/>
+                  <circle cx="7" cy="6" r="2" fill="#9ec0ff"/><circle cx="27" cy="6" r="2" fill="#9ec0ff"/>
+                  <circle class="head__led" cx="17" cy="37" r="2.5" fill="#FFD54A"/>
+                </g>
+              </svg>
+            </div>
+          </div>
+
+          <div class="spoken">
+            <p class="label">Spoken</p>
+            <p class="spoken__text is-empty" id="spoken" aria-live="polite">Nothing yet. Nod to say the highlighted phrase.</p>
+          </div>
+
+          <div class="readout">
+            <div class="readout__top">
+              <span id="readoutSource">Motion sensor · GY-521</span>
+              <span class="readout__event" id="readoutEvent"></span>
+            </div>
+            <div class="readout__nums" aria-hidden="true">
+              <div><span class="readout__k">Tilt</span><span class="readout__v" id="vRoll">+0.0°</span></div>
+              <div><span class="readout__k">Nod</span><span class="readout__v" id="vPitch">+0.0°</span></div>
+            </div>
+            <canvas class="readout__trace" id="trace" width="600" height="120" aria-hidden="true"></canvas>
+            <p class="readout__note">A tilt counts past 12°, held for 150 ms. Small movements are ignored.</p>
+          </div>
+
+          <div class="controls" role="group" aria-label="Head movements">
+            <button class="ctl" type="button" data-gesture="LEFT">
+              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M9.5 3 4.5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Tilt left
+            </button>
+            <button class="ctl ctl--nod" type="button" data-gesture="NOD">Nod</button>
+            <button class="ctl" type="button" data-gesture="RIGHT">
+              Tilt right
+              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m6.5 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+          <p class="controls__hint">
+            <span class="keys"><kbd>←</kbd><kbd>→</kbd> tilt, <kbd>Space</kbd> nod.</span>
+            <button class="linkbtn" type="button" id="motionBtn" hidden>Use this phone's tilt instead</button>
+          </p>
+        </div>
+
+        <div class="demo__right">
+          <div class="phone">
+            <div class="phone__screen">
+              <div class="phone__bar">
+                <span class="phone__brand">Sirenize</span>
+                <span class="phone__cam" id="phoneCam"><i></i><span>Camera</span></span>
+              </div>
+              <div class="board" id="board">
+                <div class="board__box" id="boardBox"></div>
+                <p class="board__label" id="suggLabel"></p>
+                <div class="board__grid" id="suggGrid"></div>
+                <p class="board__label board__label--plain">Phrases</p>
+                <div class="board__grid" id="phraseGrid"></div>
+              </div>
+              <div class="phone__foot">Tilt to move · Nod to speak</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="demo__out">
+          <div class="scenes">
+            <p class="label" id="scenesLabel">Change what's happening in the room</p>
+            <div class="chips" role="group" aria-labelledby="scenesLabel">
+              <button class="chip" type="button" data-scene="water" aria-pressed="true">A cup of water</button>
+              <button class="chip" type="button" data-scene="mask" aria-pressed="false">A breathing mask</button>
+              <button class="chip" type="button" data-scene="blanket" aria-pressed="false">A blanket</button>
+              <button class="chip" type="button" data-scene="listen" aria-pressed="false">Someone asks “Are you hungry?”</button>
+              <button class="chip" type="button" data-scene="none" aria-pressed="false">Nothing</button>
+            </div>
+          </div>
+          <div class="scenes__foot">
+            <button class="toggle" type="button" id="soundBtn" aria-pressed="true"><i aria-hidden="true"></i>Speak out loud</button>
+            <p class="fine">A simulation, using your browser's voice. On the device, Gemini reads the camera and every phrase is spoken in the user's own cloned voice.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────────── How it works -->
+  <section class="how" id="how">
+    <div class="how__sticky">
+      <div class="wrap how__grid">
+        <div class="how__copy">
+          <p class="label">How it works</p>
+          <h2 class="h2">A movement in. <span class="mark"><em>Your voice out.</em></span></h2>
+          <ol class="steps" id="steps">
+            <li class="step">
+              <button type="button" class="step__head"><span class="step__n">01</span><span class="step__title">Motion sensor</span><span class="step__tag">Hardware</span></button>
+              <div class="step__body"><p>A GY-521 accelerometer on a pair of glasses or a cap reads the angle of the head 50 times a second.</p></div>
+            </li>
+            <li class="step">
+              <button type="button" class="step__head"><span class="step__n">02</span><span class="step__title">Arduino UNO Q</span><span class="step__tag">Firmware</span></button>
+              <div class="step__body"><p>A tilt counts once the head passes 12° and holds for 150 ms. It can't fire again until the head is back within 7° of level, so talking and small movements don't set it off.</p></div>
+            </li>
+            <li class="step">
+              <button type="button" class="step__head"><span class="step__n">03</span><span class="step__title">Phone</span><span class="step__tag">App</span></button>
+              <div class="step__body"><p>Tilts move a highlight across the phrase board on an iPhone or iPad, and a nod picks the phrase. Several screens stay in sync, and only one of them speaks.</p></div>
+            </li>
+            <li class="step">
+              <button type="button" class="step__head"><span class="step__n">04</span><span class="step__title">Gemini</span><span class="step__tag">Vision</span></button>
+              <div class="step__body"><p>The camera shows Gemini what is in front of the user. It sends back four phrases ranked for the scene, and they go to the front of the board, one move away.</p></div>
+            </li>
+            <li class="step">
+              <button type="button" class="step__head"><span class="step__n">05</span><span class="step__title">ElevenLabs</span><span class="step__tag">Voice</span></button>
+              <div class="step__body"><p>The phrase is spoken in a clone of the user's own voice. Everyday phrases are stored on the device, so it still speaks without a connection.</p></div>
+            </li>
+          </ol>
+        </div>
+        <div class="how__stage" aria-hidden="true">
+          <div class="stack" id="stack">
+            <div class="layer" style="--i:0"><div class="layer__top"><span>01</span><span>Hardware</span></div><div><div class="layer__title">Motion sensor</div><div class="layer__sub">Glasses or a cap</div></div></div>
+            <div class="layer" style="--i:1"><div class="layer__top"><span>02</span><span>Firmware</span></div><div><div class="layer__title">Arduino</div><div class="layer__sub">Reads every tilt and nod</div></div></div>
+            <div class="layer" style="--i:2"><div class="layer__top"><span>03</span><span>App</span></div><div><div class="layer__title">Phone</div><div class="layer__sub">Phrase board and camera</div></div></div>
+            <div class="layer" style="--i:3"><div class="layer__top"><span>04</span><span>Vision</span></div><div><div class="layer__title">Gemini</div><div class="layer__sub">Suggests phrases</div></div></div>
+            <div class="layer" style="--i:4"><div class="layer__top"><span>05</span><span>Voice</span></div><div><div class="layer__title">ElevenLabs</div><div class="layer__sub">Speaks as you</div></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────────── The voice -->
+  <section class="voice light" id="voice">
+    <div class="wrap voice__grid">
+      <div class="voice__copy">
+        <h2 class="sr-only">The voice</h2>
+        <p class="pill" data-reveal><span class="pill__dot" aria-hidden="true"></span>Powered by <b>ElevenLabs</b> · Voice cloning</p>
+        <div class="voice__lines" id="voiceLines">
+          <button type="button" class="voice__line" data-phase="0">Record your voice <span class="mark"><em>once.</em></span></button>
+          <button type="button" class="voice__line" data-phase="1">We <span class="mark"><em>clone</em></span> it, and keep it safe.</button>
+          <button type="button" class="voice__line" data-phase="3">Now it speaks for you, as if you <span class="mark"><em>never</em></span> lost it.</button>
+        </div>
+        <div class="voice__facts" data-reveal>
+          <p>It works from a new recording, or from old voicemails and videos when the voice is already gone.</p>
+          <p>Our test clone was ready in 77 seconds, from about four minutes of audio.</p>
+        </div>
+        <a class="trophy" href="https://devpost.com/software/maplab" target="_blank" rel="noopener" data-reveal>
+          <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v4M8.5 20h7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span><b>Best Project Built with ElevenLabs</b><br>Winner at HackUTA '26</span>
+        </a>
+      </div>
+
+      <div class="voice__phone" aria-hidden="true">
+        <div class="phone phone--voice" id="voicePhone" data-phase="0">
+          <div class="phone__screen">
+            <div class="phone__bar"><span class="phone__brand">Voice bank</span><span class="vb__rec">REC</span></div>
+
+            <div class="vb vb--0">
+              <p class="vb__k">Read this aloud</p>
+              <p class="vb__read"><span>I'm</span> <span>home,</span> <span>and</span> <span>I'm</span> <span>so</span> <span>happy</span> <span>to</span> <span>see</span> <span>you.</span></p>
+              <div class="bars bars--accent"></div>
+              <div class="vb__btn"><i></i></div>
+            </div>
+
+            <div class="vb vb--1">
+              <div class="bars bars--teal"></div>
+              <p class="vb__h">Cloning your voice</p>
+              <div class="vb__track"><span></span></div>
+              <p class="vb__m">ElevenLabs</p>
+            </div>
+
+            <div class="vb vb--2">
+              <div class="vb__check"><i></i></div>
+              <p class="vb__h">Your voice is saved.</p>
+              <p class="vb__m vb__m--plain">Every phrase now speaks in it.</p>
+            </div>
+
+            <div class="vb vb--3">
+              <div class="vb__tile">Good morning</div>
+              <div class="vb__tile vb__tile--on">I love you</div>
+              <div class="vb__tile">Thank you</div>
+              <div class="bars bars--teal bars--small"></div>
+              <p class="vb__m vb__m--teal">Speaking in your voice</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────────── More -->
+  <section class="more" id="more">
+    <div class="wrap">
+      <div class="section-head" data-reveal>
+        <p class="label label--teal">More than a phrase board</p>
+        <h2 class="h2">Built to <em>keep talking.</em></h2>
+      </div>
+
+      <div class="cards">
+        <article class="card" data-reveal>
+          <h3>It listens, too.</h3>
+          <p>When someone speaks to the user, Sirenize writes down what they said and offers three replies plus “Something else”. The replies appear 1.5 to 3 seconds after the speaker stops.</p>
+        </article>
+        <article class="card" data-reveal>
+          <h3>No laptop.</h3>
+          <p>Everything runs on one Arduino UNO Q and a power bank. Turn it on, wait about a minute, and open the board on a phone or an iPad.</p>
+        </article>
+        <article class="card" data-reveal>
+          <h3>It never goes silent.</h3>
+          <p>Phrase audio is stored on the device. If the AI can't be reached, a fixed phrase grid and simple answers take over.</p>
+        </article>
+        <article class="card" data-reveal>
+          <h3>A page for caregivers.</h3>
+          <p>A separate dashboard on the home network handles voice banking, and keeps a conversation log that exports to a spreadsheet.</p>
+        </article>
+      </div>
+
+      <div class="wear" data-reveal>
+        <p class="label label--teal">Wear it your way</p>
+        <p class="wear__line">Your voice, <span class="wear__slot"><span class="wear__word" id="wearWord" aria-hidden="true">in <em>glasses</em>.</span><span class="sr-only">in glasses, a cap, an earpiece, a headband or a ring.</span></span></p>
+        <p class="fine">Today it is a pair of glasses and a cap. The earpiece, headband and ring are concept designs.</p>
+      </div>
+
+      <div class="measures" data-reveal>
+        <p class="label">Measured on our prototype · 15 Nov 2026</p>
+        <dl class="measures__grid">
+          <div><dt>0</dt><dd>false triggers in 30 seconds of talking</dd></div>
+          <div><dt>27 <small>of 29</small></dt><dd>tilts and nods detected in our first test, with one tester</dd></div>
+          <div><dt>116 <small>ms</small></dt><dd>median round trip between the board and the phone</dd></div>
+          <div><dt>1.9 <small>s</small></dt><dd>median time for a camera suggestion</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────────── Film -->
+  <section class="film" id="film">
+    <div class="wrap">
+      <div class="section-head section-head--row" data-reveal>
+        <div>
+          <p class="label label--teal">The launch film</p>
+          <h2 class="h2">Sirenize in <em>67 seconds.</em></h2>
+        </div>
+        <p class="fine">Has music. Sound starts when you press play.</p>
+      </div>
+      <div class="film__frame" data-reveal>
+        <video id="filmVideo" playsinline preload="none" poster="assets/film-poster.jpg" width="1920" height="1080">
+          <source src="assets/sirenize-launch.mp4" type="video/mp4">
+        </video>
+        <button class="film__play" type="button" id="filmPlay" aria-label="Play the Sirenize launch film">
+          <svg viewBox="0 0 16 16" width="26" height="26" aria-hidden="true"><path d="M4.5 2.5v11l9-5.5z" fill="currentColor"/></svg>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────────── Built with -->
+  <section class="built" id="built">
+    <div class="wrap">
+      <div class="section-head" data-reveal>
+        <p class="label label--teal">Built with</p>
+        <h2 class="h2">Everything we <em>made it with.</em></h2>
+      </div>
+
+      <dl class="parts">
+        <div class="parts__row" data-reveal>
+          <dt>Hardware</dt>
+          <dd><ul class="tags"><li>Arduino UNO Q</li><li>STM32U585 microcontroller</li><li>GY-521 (MPU-6050) accelerometer</li><li>Qualcomm Dragonwing</li><li>Elegoo Mega 2560 <small>first prototype</small></li></ul></dd>
+        </div>
+        <div class="parts__row" data-reveal>
+          <dt>Firmware and server</dt>
+          <dd><ul class="tags"><li>C++</li><li>Python</li><li>aiohttp</li><li>WebSockets</li><li>Debian Linux</li><li>systemd</li><li>Cloudflare Tunnel</li></ul></dd>
+        </div>
+        <div class="parts__row" data-reveal>
+          <dt>AI</dt>
+          <dd><ul class="tags"><li>ElevenLabs Instant Voice Cloning</li><li>ElevenLabs text to speech <small>eleven_flash_v2_5</small></li><li>ElevenLabs speech to text <small>scribe_v2</small></li><li>Google Gemini <small>vision and replies</small></li></ul></dd>
+        </div>
+        <div class="parts__row" data-reveal>
+          <dt>Screens</dt>
+          <dd><ul class="tags"><li>HTML</li><li>CSS</li><li>JavaScript</li><li>iPhone and iPad Safari</li></ul></dd>
+        </div>
+      </dl>
+
+      <div class="credits" data-reveal>
+        <p class="credits__team">Built by <b>Roha Fatima</b> and <b>Sarah Khan</b> at HackUTA '26.</p>
+        <div class="credits__links">
+          <a class="btn btn--ghost" href="https://devpost.com/software/maplab" target="_blank" rel="noopener">Read the write-up on Devpost <span aria-hidden="true">↗</span></a>
+          <a class="btn btn--ghost" href="https://github.com/Roro141/siren" target="_blank" rel="noopener">See the code on GitHub <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────────── Closing -->
+  <section class="closing" id="contact">
+    <div class="wrap">
+      <img class="closing__logo" src="assets/sirenize-logo.png" width="640" height="115" alt="Sirenize" loading="lazy" data-reveal>
+      <p class="closing__tag" data-reveal>Be heard.</p>
+      <p class="lede" data-reveal>Want to see it working? We'll show you the glasses, the phrase board and the cloned voice.</p>
+      <button class="btn btn--primary btn--large" type="button" data-demo-open data-reveal>Want a demo?</button>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer__row">
+    <span>© 2026 Sirenize</span>
+    <span class="footer__links">
+      <a href="https://devpost.com/software/maplab" target="_blank" rel="noopener">Devpost</a>
+      <a href="https://github.com/Roro141/siren" target="_blank" rel="noopener">GitHub</a>
+      <button class="linkbtn" type="button" data-demo-open>Want a demo?</button>
+    </span>
+  </div>
+</footer>
+
+<!-- ───────────────────────────── Demo dialog -->
+<dialog class="dialog" id="demoDialog" aria-labelledby="demoTitle">
+  <form method="dialog" class="dialog__close-form">
+    <button class="dialog__close" aria-label="Close">
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m3 3 10 10M13 3 3 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
+  </form>
+  <p class="label label--teal">Get in contact with us</p>
+  <h2 class="dialog__title" id="demoTitle">Want a demo?</h2>
+  <p class="dialog__lede">Tell us who you are and what you'd like to see. We'll set up a time to show you Sirenize, and send the details of how it works and everything we made it with.</p>
+
+  <div class="contact" id="contactEmail" hidden>
+    <p class="label">Email</p>
+    <div class="contact__row">
+      <a class="contact__addr" id="contactAddr" href="#"></a>
+      <button class="btn btn--ghost btn--small" type="button" id="contactCopy">Copy</button>
+    </div>
+    <a class="btn btn--primary" id="contactMail" href="#" autofocus>Write to us</a>
+  </div>
+
+  <div class="dialog__links">
+    <p class="label" id="dialogLinksLabel">Read more first</p>
+    <a href="https://devpost.com/software/maplab" target="_blank" rel="noopener"><span>The write-up on Devpost</span><span aria-hidden="true">↗</span></a>
+    <a href="https://github.com/Roro141/siren" target="_blank" rel="noopener"><span>The code on GitHub</span><span aria-hidden="true">↗</span></a>
+  </div>
+</dialog>
+
+<script src="main.js" defer></script>
+</body>
+</html>
