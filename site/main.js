@@ -85,38 +85,69 @@
     let held = false; // the visitor paused it, or the browser refused to autoplay
     let covered = false; // the hero has scrolled up over it
 
-    // Match the letterbox bars to the picture: the bar above takes the colour of the frame's top edge,
-    // the bar below takes the bottom edge, so they still match while one scene wipes into the next.
-    const canvas = document.createElement("canvas");
-    canvas.width = 16;
-    canvas.height = 9;
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    const TOP = [0, 7, 8, 15]; // corners and middle of the top row
-    const BOTTOM = [128, 143]; // bottom corners only: captions sit in the middle
-    const tinted = { top: "", bottom: "" };
-    const tint = (source) => {
-      if (!ctx) return;
+    // Letterbox bars. Where the screen isn't the film's shape, a canvas behind the film carries the picture's
+    // outermost pixels out to the edge of the screen, so each bar matches the picture all the way along it.
+    // The canvas is one long strip: half of it holds one edge of the picture, half the opposite edge. CSS
+    // stretches it over the whole screen and blurs it a little, which smooths out the grain of the video.
+    const ambient = $("#introAmbient");
+    const actx = ambient.getContext("2d");
+    const DEPTH = 4; // rows of the picture taken from each edge
+    const THICK = 16; // canvas pixels given to each edge
+    const OVERSCAN = 48; // px the canvas hangs past the screen on every side (see .intro__ambient), so its blur has no visible end
+    let still = null; // the poster image, once it has loaded
+
+    const extend = () => {
+      const posterShowing = still && !video.played.length;
+      const src = posterShowing ? still : video.readyState >= 2 ? video : null;
+      if (!actx || !src) return;
+      const sw = src.videoWidth || src.naturalWidth;
+      const sh = src.videoHeight || src.naturalHeight;
+      const W = intro.clientWidth;
+      const H = intro.clientHeight;
+      if (!sw || !sh || !W || !H) return;
+
+      const flat = W / H < sw / sh; // true: bars above and below. false: bars at the sides
+      const run = flat ? sw : sh; // length of the picture's edge, in its own pixels
+      const inner = run / 2; // canvas pixels along that edge
+      const margin = (OVERSCAN / (flat ? W : H)) * inner; // the overscan, in canvas pixels
+      const length = Math.round(inner + margin * 2);
+      const cw = flat ? length : THICK * 2;
+      const ch = flat ? THICK * 2 : length;
+      if (ambient.width !== cw || ambient.height !== ch) {
+        ambient.width = cw;
+        ambient.height = ch;
+      }
+      // Each piece: [start along the edge in the picture, length there, start in the canvas, length there]
+      const pieces = [
+        [0, 2, 0, margin + 1], // the first pixels, run out into the overscan
+        [run - 2, 2, margin + inner - 1, length - margin - inner + 1], // the last pixels, likewise
+        [0, run, margin, inner], // the edge itself
+      ];
       try {
-        ctx.drawImage(source, 0, 0, 16, 9);
-        const px = ctx.getImageData(0, 0, 16, 9).data;
-        const mean = (cells) => `rgb(${[0, 1, 2].map((c) => Math.round(cells.reduce((sum, i) => sum + px[i * 4 + c], 0) / cells.length)).join(", ")})`;
-        const edges = { top: mean(TOP), bottom: mean(BOTTOM) };
-        Object.keys(edges).forEach((side) => {
-          if (edges[side] === tinted[side]) return;
-          tinted[side] = edges[side];
-          intro.style.setProperty(`--edge-${side}`, edges[side]);
+        [0, 1].forEach((far) => {
+          const from = far ? (flat ? sh : sw) - DEPTH : 0; // near edge (top or left) first, then the far one
+          const to = far * THICK;
+          pieces.forEach(([s, sLen, d, dLen]) => {
+            if (flat) actx.drawImage(src, s, from, sLen, DEPTH, d, to, dLen, THICK);
+            else actx.drawImage(src, from, s, DEPTH, sLen, to, d, THICK, dLen);
+          });
         });
       } catch {
-        /* a frame that can't be read just keeps the last colours */
+        /* a frame that can't be drawn just keeps the last bars */
       }
     };
+    new ResizeObserver(extend).observe(intro);
+
     // A still frame stands in when the film isn't going to start by itself.
     const showPoster = () => {
       if (video.poster) return;
       video.poster = POSTER;
-      const still = new Image();
-      still.onload = () => { if (video.paused) tint(still); };
-      still.src = POSTER;
+      const img = new Image();
+      img.onload = () => {
+        still = img;
+        extend();
+      };
+      img.src = POSTER;
     };
 
     const paint = () => {
@@ -179,17 +210,18 @@
       }
     });
 
-    // Re-read the film's edge colour about ten times a second while it plays.
+    // Redraw the bars with every frame the film shows.
     if ("requestVideoFrameCallback" in video) {
-      let n = 0;
       const frame = () => {
-        if (!video.paused && n++ % 3 === 0) tint(video);
+        extend();
         video.requestVideoFrameCallback(frame);
       };
       video.requestVideoFrameCallback(frame);
     } else {
-      setInterval(() => { if (!video.paused && video.readyState >= 2) tint(video); }, 150);
+      setInterval(() => { if (!video.paused) extend(); }, 66);
     }
+    video.addEventListener("loadeddata", extend);
+    video.addEventListener("seeked", extend);
 
     paint();
     sync();
